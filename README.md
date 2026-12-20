@@ -2,7 +2,7 @@
 
 Add friends, 1v1s, host custom lobbies of up to 16, or even play solo. Build your block collection, rise on the leaderboards, or find all the custom achievements.
 
-![A full solo match](https://cdn.modrinth.com/data/fSGdg6ER/images/3f535202813e9abc430f28bede652784d9e0e8a0.gif)
+![A full solo match](https://vivetspeedrun.com/a/about/match.gif)
 
 ## Difficulties
 
@@ -30,7 +30,7 @@ Getting into the full details here would be too long, so I would highly encourag
 
 If you can't find yourself a competitive match, or simply want to play alone, you can run for blocks with only the timer against you. Solo completions count for item leaderboards, allowing you to climb the ranks and obtain items faster than any player before. Every solo completion also counts towards your collection and level, on top of coins.
 
-![Solo match in progress](https://cdn.modrinth.com/data/fSGdg6ER/images/88953c8ce0679aaf39b55a45a9f4505292f255ae.png)
+![Solo match in progress](https://vivetspeedrun.com/a/about/solo-match.png)
 
 ## Ranked Mode
 
@@ -69,7 +69,7 @@ For any player you have added, you can view them in your friends list. This is w
 
 Watch your opponents' runs, your own runs, or spectate your friends live.
 
-![Shows a replay](https://cdn.modrinth.com/data/fSGdg6ER/images/1c5c79e2354f466fd76d7f4dac80923772c6f674.png)
+![Shows a replay](https://vivetspeedrun.com/a/about/replay.png)
 
 ## Other Modes
 
@@ -87,7 +87,7 @@ Your Collection tracks every item you've run, giving you a statistic of how many
 
 If you obtain an item for the first time, you get rewarded with a coin bonus. In Solo, a "Pity" system weighs the items you haven't found and makes them more common to roll. It's on by default, you can turn it off in settings, and it only works in Solo.
 
-![Image shows a players filled in collection showing off the stats per item feature](https://cdn.modrinth.com/data/fSGdg6ER/images/80c30b46eb17d325c60dcf49675e90a57988ffb0.png)
+![Shows a players collection](https://vivetspeedrun.com/a/about/collection.png)
 
 ## Progression
 
