@@ -287,8 +287,7 @@ public class ReplayViewScreen extends VivetScreen {
             this.worldButton = addRenderableWidget(new FlatButton(cursor, y, width, ROW_H, label,
                     this::watchInWorld, FlatButton.Style.PRIMARY));
 
-            if (this.replay.worldFromAnotherVersion(
-                    net.minecraft.SharedConstants.getCurrentVersion().protocolVersion())) {
+            if (this.replay.worldFromAnotherVersion(com.vivet.speedrun.GameVersion.running())) {
                 this.worldButton.active = false;
                 this.worldButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                         Component.translatable("vivet.replay.other_version")));
@@ -362,7 +361,7 @@ public class ReplayViewScreen extends VivetScreen {
         ReplayApi.fetchWorlds(this.replay,
                 (got, all) -> this.fetched = Math.min(1.0F, got / (float) Math.max(1L, all)),
                 paths -> {
-                    int protocol = net.minecraft.SharedConstants.getCurrentVersion().protocolVersion();
+                    int protocol = com.vivet.speedrun.GameVersion.running();
                     List<WorldRecording> worlds = new ArrayList<>();
                     boolean any = false;
                     for (java.nio.file.Path path : paths) {

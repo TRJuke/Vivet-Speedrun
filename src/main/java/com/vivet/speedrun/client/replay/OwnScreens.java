@@ -59,7 +59,8 @@ public final class OwnScreens {
             SignEditAccessor parts = (SignEditAccessor) sign;
             List<String> lines = new ArrayList<>();
             for (String line : parts.vivet$messages()) lines.add(clip(line, Payloads.OwnScreen.MAX_TEXT));
-            return new Payloads.OwnScreen(Payloads.OwnScreen.SIGN, 0, 0, parts.vivet$line(), lines,
+            int line = Math.max(0, signLines(sign).indexOf(sign.getFocused()));
+            return new Payloads.OwnScreen(Payloads.OwnScreen.SIGN, 0, 0, line, lines,
                     parts.vivet$sign().getBlockPos().asLong(), parts.vivet$slot() == SignTextSlot.FRONT);
         }
         if (screen instanceof BookEditScreen book) {
@@ -161,12 +162,12 @@ public final class OwnScreens {
 
     private static void click(Minecraft minecraft) {
         minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F, 0.25F));
     }
 
     private static void pageTurn() {
         Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, 1.0F));
+                net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, 1.0F, 0.25F));
     }
 
     private static Screen build(Minecraft minecraft, Payloads.OwnScreen want) {
@@ -197,6 +198,14 @@ public final class OwnScreens {
         return new BookViewScreen(new BookViewScreen.BookAccess(List.of(Component.empty())));
     }
 
+    private static List<EditBox> signLines(AbstractSignEditScreen sign) {
+        List<EditBox> lines = new ArrayList<>();
+        for (var child : sign.children()) {
+            if (child instanceof EditBox box) lines.add(box);
+        }
+        return lines;
+    }
+
     private static void update(Screen screen, Payloads.OwnScreen want) {
         String first = want.text().isEmpty() ? "" : want.text().get(0);
         if (screen instanceof net.minecraft.client.gui.screens.inventory.BookSignScreen signing) {
@@ -205,10 +214,12 @@ public final class OwnScreens {
             return;
         }
         if (screen instanceof AbstractSignEditScreen sign) {
-            SignEditAccessor parts = (SignEditAccessor) sign;
-            String[] lines = parts.vivet$messages();
-            for (int i = 0; i < lines.length; i++) lines[i] = i < want.text().size() ? want.text().get(i) : "";
-            parts.vivet$setLine(Math.max(0, Math.min(lines.length - 1, want.line())));
+            List<EditBox> lines = signLines(sign);
+            for (int i = 0; i < lines.size(); i++) {
+                String text = i < want.text().size() ? want.text().get(i) : "";
+                if (!lines.get(i).getValue().equals(text)) lines.get(i).setValue(text);
+            }
+            if (!lines.isEmpty()) sign.setFocused(lines.get(Math.max(0, Math.min(lines.size() - 1, want.line()))));
             return;
         }
         if (screen instanceof BookEditScreen book) {

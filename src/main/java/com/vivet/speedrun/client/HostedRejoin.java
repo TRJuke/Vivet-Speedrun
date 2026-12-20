@@ -234,7 +234,7 @@ public final class HostedRejoin {
         }
 
         minecraft.gui.setScreen(new com.vivet.speedrun.client.screen.EndgameScreen(line, won, drew,
-                ratingBefore(standing)));
+                Boolean.TRUE.equals(verdict.tie), ratingBefore(standing)));
     }
 
     private static com.vivet.speedrun.p2p.MojangAuth.Profile ratingBefore(

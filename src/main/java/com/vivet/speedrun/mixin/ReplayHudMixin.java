@@ -3,7 +3,6 @@ package com.vivet.speedrun.mixin;
 import com.vivet.speedrun.client.hud.ReplayHud;
 import com.vivet.speedrun.client.replay.ReplayPlayback;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -123,13 +122,13 @@ public abstract class ReplayHudMixin {
     }
 
     @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
-    private void vivet$liftOverTimeline(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo callback) {
+    private void vivet$liftOverTimeline(GuiGraphicsExtractor graphics, CallbackInfo callback) {
         graphics.pose().pushMatrix();
         if (ReplayPlayback.isActive()) graphics.pose().translate(0.0F, -ReplayHud.lift());
     }
 
     @Inject(method = "extractHotbarAndDecorations", at = @At("RETURN"))
-    private void vivet$dropBack(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo callback) {
+    private void vivet$dropBack(GuiGraphicsExtractor graphics, CallbackInfo callback) {
         graphics.pose().popMatrix();
     }
 }

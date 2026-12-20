@@ -64,7 +64,9 @@ class ReplaySafetyTest {
                 com.vivet.speedrun.mixin.RecipeBookScreenAccessor.class);
         assertImplements(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class,
                 com.vivet.speedrun.mixin.QuickCraftAccessor.class);
-        assertHandler(net.minecraft.client.gui.screens.Screen.class, "racerCursor");
+        assertHandler(net.minecraft.client.gui.screens.Screen.class, "racerPointer");
+        assertHandler(net.minecraft.client.gui.components.inventory.SlotWidget.class, "noBundleScroll");
+        assertHandler(net.minecraft.client.gui.components.inventory.SlotWidget.class, "noBundlePick");
         assertHandler(net.minecraft.client.renderer.extract.LevelExtractor.class, "watchedInWall");
         assertHandler(net.minecraft.client.Camera.class, "notThroughWalls");
         assertHandler(net.minecraft.client.gui.Hud.class, "watchedVehicle");
@@ -117,6 +119,87 @@ class ReplaySafetyTest {
         WorldRecording.lastRefusal = "";
         assertNull(WorldRecording.open(same, running));
         assertFalse(WorldRecording.lastRefusal.startsWith("wrong version"));
+    }
+
+    static final int LONG_RECORDS = ReplayContainer.OLDER_GAMES_MAX_RECORDS + 200_000;
+    static final int LONG_FRAME = 256;
+
+    @Test
+    void aLongRecordingOpensWhole() throws Exception {
+        int running = SharedConstants.getCurrentVersion().protocolVersion();
+        Path file = longRecording(running);
+        WorldRecording.lastRefusal = "";
+        try (WorldRecording opened = WorldRecording.open(file, running)) {
+            assertTrue(opened != null, "refused for: " + WorldRecording.lastRefusal);
+            assertTrue(opened.count() == LONG_RECORDS, "opened " + opened.count() + " of " + LONG_RECORDS);
+            assertTrue(opened.wall(opened.count() - 1) == LONG_RECORDS - 1L);
+            assertTrue(opened.frame(opened.count() - 1).length == LONG_FRAME);
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    static Path longRecording(int protocol) throws Exception {
+        Path worldFile = Files.createTempFile("vivet-replay-world", ".part");
+        List<ReplayContainer.Block> blocks = new java.util.ArrayList<>();
+        long worldLength = 0;
+        byte[] frame = new byte[LONG_FRAME];
+        try (java.io.OutputStream world = new java.io.BufferedOutputStream(Files.newOutputStream(worldFile), 1 << 20)) {
+            ByteArrayOutputStream block = new ByteArrayOutputStream(ReplayContainer.BLOCK_TARGET + 1024);
+            long first = -1;
+            long last = 0;
+            int records = 0;
+            for (int i = 0; i <= LONG_RECORDS; i++) {
+                if (i == LONG_RECORDS || block.size() >= ReplayContainer.BLOCK_TARGET) {
+                    byte[] raw = block.toByteArray();
+                    byte[] packed = ReplayContainer.deflate(raw, 1);
+                    world.write(packed);
+                    blocks.add(new ReplayContainer.Block(worldLength, packed.length, raw.length, first, last, records));
+                    worldLength += packed.length;
+                    block.reset();
+                    first = -1;
+                    records = 0;
+                    if (i == LONG_RECORDS) break;
+                }
+                if (first < 0) {
+                    first = i;
+                    last = i;
+                }
+                ReplayContainer.writeRecord(block, i - last, ReplayContainer.WORLD_POINTER, frame, 0, frame.length);
+                last = i;
+                records++;
+            }
+        }
+
+        int older = ReplayContainer.olderGamesOpen(blocks);
+        assertTrue(older < blocks.size());
+        byte[] meta = ReplayContainer.encodeMeta(new ReplayContainer.Meta(protocol, 0L, LONG_RECORDS, LONG_RECORDS / 10,
+                List.of(), "00000000000000000000000000000000", "Test", "", "", false));
+        byte[] body = ReplayContainer.encodeBody(List.of());
+        byte[] index = ReplayContainer.encodeIndex(blocks.subList(0, older));
+        byte[] more = ReplayContainer.encodeIndex(blocks.subList(older, blocks.size()));
+
+        List<ReplayContainer.Section> table = new java.util.ArrayList<>();
+        long at = ReplayContainer.headerLength(5);
+        for (Object[] part : new Object[][] { { ReplayContainer.SECTION_META, meta }, { ReplayContainer.SECTION_BODY, body },
+                { ReplayContainer.SECTION_WORLD_INDEX, index }, { ReplayContainer.SECTION_WORLD_INDEX_MORE, more } }) {
+            table.add(new ReplayContainer.Section((Integer) part[0], at, ((byte[]) part[1]).length));
+            at += ((byte[]) part[1]).length;
+        }
+        table.add(new ReplayContainer.Section(ReplayContainer.SECTION_WORLD, at, worldLength));
+
+        Path file = Files.createTempFile("vivet-replay-long", ".vrp");
+        try (java.io.OutputStream out = new java.io.BufferedOutputStream(Files.newOutputStream(file), 1 << 20)) {
+            out.write(ReplayContainer.writeHeader(table));
+            out.write(meta);
+            out.write(body);
+            out.write(index);
+            out.write(more);
+            Files.copy(worldFile, out);
+        }
+        Files.delete(worldFile);
+        file.toFile().deleteOnExit();
+        return file;
     }
 
     private static Path recording(int protocol) throws Exception {

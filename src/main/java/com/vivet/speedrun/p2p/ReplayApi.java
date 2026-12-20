@@ -347,7 +347,7 @@ public final class ReplayApi {
     private static Path downloadWhole(ReplayMatch.Pov pov, LongConsumer progress) {
         String url = checkedUrl(pov);
         Path writing = ReplayStore.downloading(pov.file);
-        if (url == null || writing == null || pov.bytes > ReplayContainer.MAX_FILE_BYTES) return null;
+        if (url == null || writing == null) return null;
         try {
             ReplayStore.ensureFolder();
             HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(10)).GET().build();
@@ -364,7 +364,8 @@ public final class ReplayApi {
                 int read;
                 while ((read = body.read(chunk)) != -1) {
                     got += read;
-                    if (got > ReplayContainer.MAX_FILE_BYTES) return null;
+
+                    if (pov.bytes > 0 && got > pov.bytes) return null;
                     digest.update(chunk, 0, read);
                     out.write(chunk, 0, read);
                     progress.accept(got);

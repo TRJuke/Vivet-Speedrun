@@ -6,10 +6,13 @@ import com.vivet.speedrun.net.Payloads;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class SlotDrag {
@@ -21,9 +24,9 @@ public final class SlotDrag {
         QuickCraftAccessor drag = (QuickCraftAccessor) screen;
         if (!drag.vivet$dragging() || drag.vivet$dragSlots().isEmpty()) return Payloads.Drag.NONE;
         List<Integer> slots = new ArrayList<>();
-        for (Slot slot : drag.vivet$dragSlots()) {
+        for (SlotWidget slot : drag.vivet$dragSlots()) {
             if (slots.size() >= Payloads.Drag.MAX_SLOTS) break;
-            slots.add(slot.index);
+            slots.add(slot.slot().index);
         }
         slots.sort(null);
         return new Payloads.Drag(drag.vivet$dragType(), slots);
@@ -33,7 +36,7 @@ public final class SlotDrag {
         if (!(screen instanceof AbstractContainerScreen<?> followed)) return;
         QuickCraftAccessor drag = (QuickCraftAccessor) followed;
         Payloads.Drag want = wanted == null ? Payloads.Drag.NONE : wanted;
-        Set<Slot> shown = drag.vivet$dragSlots();
+        Set<SlotWidget> shown = drag.vivet$dragSlots();
         if (want.kind() < 0 || want.slots().isEmpty()) {
             if (drag.vivet$dragging() || !shown.isEmpty()) {
                 shown.clear();
@@ -41,10 +44,15 @@ public final class SlotDrag {
             }
             return;
         }
-        List<Slot> slots = new ArrayList<>();
-        var menu = followed.getMenu().slots;
+
+        Map<Integer, SlotWidget> widgets = new HashMap<>();
+        for (SlotGroup group : drag.vivet$slotGroups()) {
+            for (SlotWidget widget : group.children()) widgets.put(widget.slot().index, widget);
+        }
+        List<SlotWidget> slots = new ArrayList<>();
         for (int index : want.slots()) {
-            if (index >= 0 && index < menu.size()) slots.add(menu.get(index));
+            SlotWidget widget = widgets.get(index);
+            if (widget != null) slots.add(widget);
         }
         if (drag.vivet$dragging() && drag.vivet$dragType() == want.kind()
                 && shown.size() == slots.size() && shown.containsAll(slots)) {

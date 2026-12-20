@@ -67,8 +67,10 @@ public class SettingSwitch extends AbstractWidget implements SettingChip.Anchor 
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         boolean value = this.getter.getAsBoolean();
         if (!this.settled) {
             this.knobAmount = value ? 1.0F : 0.0F;
@@ -77,7 +79,7 @@ public class SettingSwitch extends AbstractWidget implements SettingChip.Anchor 
         this.knobAmount += ((value ? 1.0F : 0.0F) - this.knobAmount)
                 * Math.min(1.0F, partialTick * 0.45F);
 
-        float target = isHoveredOrFocused() && this.active ? 1.0F : 0.0F;
+        float target = isHighlighted() && this.active ? 1.0F : 0.0F;
         this.hoverAmount += (target - this.hoverAmount) * Math.min(1.0F, partialTick * 0.5F);
 
         var font = Minecraft.getInstance().font;

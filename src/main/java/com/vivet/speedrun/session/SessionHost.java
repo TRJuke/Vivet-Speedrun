@@ -195,7 +195,8 @@ public class SessionHost {
                 }
                 case "verdict" -> SessionHost.this.onMessage.accept(
                         SessionMessage.fromVerdict(frame.winner, frame.seconds, frame.reason,
-                                frame.walkover, frame.voided, frame.conceded, frame.matchId));
+                                frame.walkover, frame.voided, frame.conceded, frame.tie,
+                                frame.matchId));
                 case "labels" -> SessionHost.this.onMessage.accept(
                         SessionMessage.labels(frame.labels, frame.uuids,
                                 RelayConnection.slotsOf(frame.looks)));

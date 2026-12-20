@@ -17,7 +17,7 @@ import com.vivet.speedrun.p2p.Quests;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -466,7 +466,7 @@ public final class Notices {
         int size = AchievementText.TROPHY_SIZE;
         int iconX = boxX + (PICTURE - size) / 2;
         int iconY = y + (HEIGHT - size) / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, AchievementText.TROPHY, iconX, iconY, 0.0F, 0.0F,
+        graphics.blit(GuiPipeline.TEXTURED, AchievementText.TROPHY, iconX, iconY, 0.0F, 0.0F,
                 size, size, size, size, 0xFFFFFFFF);
 
         int textX = boxX + PICTURE + PAD;

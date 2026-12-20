@@ -3,7 +3,7 @@ package com.vivet.speedrun.client.ui;
 import com.vivet.speedrun.VivetSpeedrun;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class InboxIcons {
@@ -59,7 +59,7 @@ public final class InboxIcons {
 
     private static void layer(GuiGraphicsExtractor graphics, int x, int y, int u, int v,
                               int colour) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, SHEET, x, y, u, v, W, H, W, H,
+        graphics.blit(GuiPipeline.TEXTURED, SHEET, x, y, u, v, W, H, W, H,
                 SHEET_W, SHEET_H, colour);
     }
 }

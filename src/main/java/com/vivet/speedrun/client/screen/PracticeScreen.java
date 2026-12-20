@@ -38,6 +38,8 @@ public class PracticeScreen extends VivetScreen {
     private static final int PLAY_H = 22;
     private static final int OPTION_H = 20;
 
+    private static final int HEADER_H = 32 + PADDING;
+
     private static Consumer<Minecraft> launcher = minecraft -> { };
 
     public static void bindStart(Consumer<Minecraft> start) {
@@ -83,12 +85,16 @@ public class PracticeScreen extends VivetScreen {
     }
 
     private int contentHeight() {
-        int lines = 1;
-        if (bestCentis() >= 0) lines++;
-        if (Practice.hasLastRun()) lines++;
-
-        return PADDING + 34 + 10 + lines * LINE + 12 + FIELD_H
+        return fieldTop() - this.top + FIELD_H
                 + (typingSeed() ? FIELD_H + 6 : 0) + 14 + PLAY_H + PADDING;
+    }
+
+    private int timeLines() {
+        int lines = 0;
+        if (bestCentis() >= 0) lines++;
+        if (realBestCentis() > 0) lines++;
+        if (Practice.hasLastRun()) lines++;
+        return lines;
     }
 
     private void build() {
@@ -159,11 +165,8 @@ public class PracticeScreen extends VivetScreen {
     }
 
     private int fieldTop() {
-        int lines = 1;
-        if (bestCentis() >= 0) lines++;
-        if (Practice.hasLastRun()) lines++;
-
-        return this.top + PADDING + 34 + 10 + lines * LINE + 12;
+        int lines = timeLines();
+        return this.top + PADDING + HEADER_H + PADDING + (lines == 0 ? 0 : lines * LINE + 4);
     }
 
     private static String worldKey(Practice.World option) {
@@ -210,6 +213,11 @@ public class PracticeScreen extends VivetScreen {
         drawTimes(graphics);
         drawSeedFrame(graphics);
 
+        if (this.worldListOpen) {
+            Dropdown.drawListFrame(graphics, this.left + PADDING, fieldTop() + FIELD_H + 2,
+                    this.panelWidth - PADDING * 2, Practice.World.values().length * OPTION_H);
+        }
+
         UiButtons.button(graphics, UiButtons.Kind.BACK, backX(), this.top, this.overBack,
                 true, false);
 
@@ -237,16 +245,16 @@ public class PracticeScreen extends VivetScreen {
         int textX = x + 40;
 
         graphics.text(this.font, chosen.displayName().copy().withStyle(ChatFormatting.BOLD),
-                textX, y + 3, Theme.TEXT);
+                textX, y + 5, Theme.TEXT);
         graphics.text(this.font, Component.literal(band.displayName()),
-                textX, y + 17, band.color());
+                textX, y + 19, band.color());
 
-        Theme.divider(graphics, x, y + 34, this.panelWidth - PADDING * 2);
+        Theme.divider(graphics, x, y + HEADER_H, this.panelWidth - PADDING * 2);
     }
 
     private void drawTimes(GuiGraphicsExtractor graphics) {
         int x = this.left + PADDING;
-        int y = this.top + PADDING + 34 + 10;
+        int y = this.top + PADDING + HEADER_H + 12;
 
         int best = bestCentis();
         if (best >= 0) {

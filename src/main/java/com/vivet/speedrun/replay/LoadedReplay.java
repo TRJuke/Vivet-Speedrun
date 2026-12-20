@@ -47,7 +47,7 @@ public final class LoadedReplay {
         boolean any = false;
         for (View view : views) {
             if (!view.world()) continue;
-            if (view.protocol() == 0 || view.protocol() == protocol) return false;
+            if (view.protocol() == 0 || com.vivet.speedrun.GameVersion.sameWire(view.protocol(), protocol)) return false;
             any = true;
         }
         return any;

@@ -23,9 +23,6 @@ public interface RecipeBookPageAccessor {
     @Accessor("buttons")
     java.util.List<net.minecraft.client.gui.screens.recipebook.RecipeButton> vivet$buttons();
 
-    @Accessor("overlay")
-    net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent vivet$overlay();
-
     @Accessor("isFiltering")
     boolean vivet$filtering();
 }

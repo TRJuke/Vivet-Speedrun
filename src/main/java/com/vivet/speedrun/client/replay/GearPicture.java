@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,7 +41,7 @@ public final class GearPicture {
 
     public static ItemStack draw(GuiGraphicsExtractor graphics, Font font, int x, int y, ReplayTrace.Sample sample,
                                  String name, String uuid, int mouseX, int mouseY) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 0.0F, 0.0F, WIDTH, HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x, y, 0.0F, 0.0F, WIDTH, HEIGHT, 256, 256);
         graphics.text(font, Component.translatable("container.crafting"), x + 97, y + 6, LABEL, false);
         figure(graphics, x + 26, y + 8, x + 75, y + 78, name, uuid, mouseX, mouseY);
 
@@ -106,8 +106,8 @@ public final class GearPicture {
             MobEffect found = id == null ? null : BuiltInRegistries.MOB_EFFECT.getValue(id);
             if (found == null) continue;
             Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(found);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EFFECT_BACKGROUND, x, y, 32, 32);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(holder),
+            graphics.blitSprite(GuiPipeline.TEXTURED, EFFECT_BACKGROUND, x, y, 32, 32);
+            graphics.blitSprite(GuiPipeline.TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(holder),
                     x + 7, y + 7, 18, 18);
             y += step;
         }

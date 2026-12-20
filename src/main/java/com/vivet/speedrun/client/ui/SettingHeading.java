@@ -19,8 +19,7 @@ public class SettingHeading extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         var font = Minecraft.getInstance().font;
 
         int textY = getY() + getHeight() - 9;

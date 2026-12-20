@@ -30,8 +30,8 @@ public class ToggleRow extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        float partialTick = graphics.partialTicks();
         boolean value = this.getter.getAsBoolean();
         if (!this.initialised) {
             this.knobAmount = value ? 1.0F : 0.0F;
@@ -40,7 +40,7 @@ public class ToggleRow extends AbstractWidget {
         this.knobAmount += ((value ? 1.0F : 0.0F) - this.knobAmount)
                 * Math.min(1.0F, partialTick * 0.45F);
 
-        boolean hovered = isHoveredOrFocused();
+        boolean hovered = isHighlighted();
         if (hovered) {
             Theme.roundedRect(graphics, getX(), getY(), getWidth(), getHeight(),
                     Theme.withAlpha(0xFFFFFFFF, 0x0E));

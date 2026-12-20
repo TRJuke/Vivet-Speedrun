@@ -3,7 +3,7 @@ package com.vivet.speedrun.client.ui;
 import com.vivet.speedrun.VivetSpeedrun;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import org.joml.Matrix3x2fStack;
@@ -51,7 +51,7 @@ public final class VoidBackground {
 
         for (int x = -tile; x <= width + tile; x += tile) {
             for (int y = -tile; y <= height + tile; y += tile) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, STARS, x, y, 0.0F, 0.0F,
+                graphics.blit(GuiPipeline.TEXTURED, STARS, x, y, 0.0F, 0.0F,
                         tile, tile, tile, tile, layer.colour());
             }
         }

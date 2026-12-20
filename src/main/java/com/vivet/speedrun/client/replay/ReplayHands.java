@@ -56,14 +56,14 @@ final class ReplayHands {
         if (replacesAtOnce(this.offHandItem, off)) this.offHandItem = off;
 
         if (body.getVehicle() instanceof AbstractBoat) {
-            this.mainHandHeight = Mth.clamp(this.mainHandHeight - 0.4F, 0.0F, 1.0F);
-            this.offHandHeight = Mth.clamp(this.offHandHeight - 0.4F, 0.0F, 1.0F);
+            this.mainHandHeight = Math.clamp(this.mainHandHeight - 0.4F, 0.0F, 1.0F);
+            this.offHandHeight = Math.clamp(this.offHandHeight - 0.4F, 0.0F, 1.0F);
         } else {
             float swap = body.getItemSwapScale(1.0F);
             float mainTarget = this.mainHandItem != main ? 0.0F : swap * swap * swap;
             float offTarget = this.offHandItem != off ? 0.0F : 1.0F;
-            this.mainHandHeight += Mth.clamp(mainTarget - this.mainHandHeight, -0.4F, 0.4F);
-            this.offHandHeight += Mth.clamp(offTarget - this.offHandHeight, -0.4F, 0.4F);
+            this.mainHandHeight += Math.clamp(mainTarget - this.mainHandHeight, -0.4F, 0.4F);
+            this.offHandHeight += Math.clamp(offTarget - this.offHandHeight, -0.4F, 0.4F);
         }
         if (this.mainHandHeight < 0.1F) this.mainHandItem = main;
         if (this.offHandHeight < 0.1F) this.offHandItem = off;

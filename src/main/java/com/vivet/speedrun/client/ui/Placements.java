@@ -5,7 +5,7 @@ import com.vivet.speedrun.p2p.MojangAuth;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -143,7 +143,7 @@ public final class Placements {
 
         if (badge.custom() != null) {
             Custom custom = badge.custom();
-            graphics.blit(RenderPipelines.GUI_TEXTURED, custom.texture,
+            graphics.blit(GuiPipeline.TEXTURED, custom.texture,
                     x + (width - custom.w) / 2, y + (height - custom.h) / 2, 0.0F, 0.0F,
                     custom.w, custom.h, custom.w, custom.h);
             return;

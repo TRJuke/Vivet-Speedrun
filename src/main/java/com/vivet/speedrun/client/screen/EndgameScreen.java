@@ -76,6 +76,8 @@ public class EndgameScreen extends VivetScreen {
     private final boolean drew;
     private final boolean voided;
 
+    private final boolean tie;
+
     private final long shownAt = System.currentTimeMillis();
 
     private long lastFrameAt;
@@ -116,12 +118,13 @@ public class EndgameScreen extends VivetScreen {
     }
 
     public EndgameScreen(RunSummary summary, String line) {
-        super(headlineOf(summary.won(), summary.drew(), noResult()));
+        super(headlineOf(summary.won(), summary.drew(), summary.drew() && Session.wasTie(), noResult()));
         this.summary = summary;
         this.reason = line == null ? "" : line;
         this.won = summary.won();
         this.drew = summary.drew();
         this.voided = noResult();
+        this.tie = this.drew && !this.voided && Session.wasTie();
         this.mode = summary.mode;
         this.band = summary.band;
         this.ratingBefore = null;
@@ -137,12 +140,18 @@ public class EndgameScreen extends VivetScreen {
     }
 
     public EndgameScreen(String reason, boolean won, boolean drew, MojangAuth.Profile ratingBefore) {
-        super(headlineOf(won, drew, noResult()));
+        this(reason, won, drew, false, ratingBefore);
+    }
+
+    public EndgameScreen(String reason, boolean won, boolean drew, boolean tie,
+                         MojangAuth.Profile ratingBefore) {
+        super(headlineOf(won, drew, drew && tie, noResult()));
         this.summary = null;
         this.reason = reason == null ? "" : reason;
         this.won = won;
         this.drew = drew;
         this.voided = noResult();
+        this.tie = drew && tie && !this.voided;
         this.mode = RunMode.ofLast();
         this.band = Difficulty.MEDIUM;
         this.ratingBefore = ratingBefore;
@@ -172,14 +181,17 @@ public class EndgameScreen extends VivetScreen {
         return AccountXp.earnsXp(mode);
     }
 
-    private static Component headlineOf(boolean won, boolean drew, boolean voided) {
+    private static Component headlineOf(boolean won, boolean drew, boolean tie, boolean voided) {
         if (voided) return Component.translatable("vivet.endgame.no_contest");
+        if (tie) return Component.translatable("vivet.endgame.tie");
         if (drew) return Component.translatable("vivet.endgame.draw");
         return Component.translatable(won ? "vivet.endgame.victory" : "vivet.endgame.defeat");
     }
 
     private int accent() {
         if (this.voided) return Theme.TEXT_MUTED;
+
+        if (this.tie) return Cosmetics.tierColour("secret");
         if (this.drew) return Theme.WARNING;
         return this.won ? Theme.SUCCESS : Theme.DANGER;
     }

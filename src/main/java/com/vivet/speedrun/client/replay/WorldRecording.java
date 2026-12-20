@@ -75,7 +75,6 @@ public final class WorldRecording implements AutoCloseable {
         try {
             file = new RandomAccessFile(path.toFile(), "r");
             long size = file.length();
-            if (size > ReplayContainer.MAX_FILE_BYTES) return fail(file, "too large");
 
             byte[] head = new byte[(int) Math.min(size, 1024)];
             file.readFully(head);
@@ -84,12 +83,14 @@ public final class WorldRecording implements AutoCloseable {
 
             ReplayContainer.Meta meta = ReplayContainer.decodeMeta(read(file, header.find(ReplayContainer.SECTION_META)));
             if (meta == null) return fail(file, "no metadata");
-            if (meta.protocol() != protocol) return fail(file, "wrong version (" + meta.protocol() + ")");
+            if (!com.vivet.speedrun.GameVersion.sameWire(meta.protocol(), protocol)) return fail(file, "wrong version (" + meta.protocol() + ")");
 
             List<ReplayContainer.Record> body = ReplayContainer.decodeBody(read(file, header.find(ReplayContainer.SECTION_BODY)));
             ReplayContainer.Section world = header.find(ReplayContainer.SECTION_WORLD);
+            ReplayContainer.Section more = header.find(ReplayContainer.SECTION_WORLD_INDEX_MORE);
             List<ReplayContainer.Block> blocks = ReplayContainer.decodeIndex(
-                    read(file, header.find(ReplayContainer.SECTION_WORLD_INDEX)), world.length());
+                    read(file, header.find(ReplayContainer.SECTION_WORLD_INDEX)),
+                    more == null ? null : read(file, more), world.length());
             if (body == null || blocks == null || blocks.isEmpty()) return fail(file, "unreadable");
 
             WorldRecording recording = new WorldRecording(file, meta, List.copyOf(body), blocks, world.offset());
@@ -134,8 +135,7 @@ public final class WorldRecording implements AutoCloseable {
             long time = at.firstWall();
             int inBlock = 0;
             while (cursor[0] < raw.length) {
-                if (++inBlock > ReplayContainer.MAX_BLOCK_RECORDS
-                        || this.count >= ReplayContainer.MAX_TOTAL_RECORDS) return false;
+                if (++inBlock > ReplayContainer.MAX_BLOCK_RECORDS) return false;
                 long since = readVarLong(raw, cursor);
 
                 if (since < 0 || since > ReplayContainer.MAX_GAP_MS) return false;
@@ -225,7 +225,8 @@ public final class WorldRecording implements AutoCloseable {
     }
 
     private void grow() {
-        int size = this.wall.length * 2;
+        int size = (int) Math.min(Integer.MAX_VALUE - 16L, this.wall.length * 2L);
+        if (size <= this.wall.length) throw new IllegalStateException("recording too long to index");
         this.wall = java.util.Arrays.copyOf(this.wall, size);
         this.block = java.util.Arrays.copyOf(this.block, size);
         this.offset = java.util.Arrays.copyOf(this.offset, size);

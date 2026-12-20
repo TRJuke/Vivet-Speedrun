@@ -61,7 +61,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.Vec3;
@@ -105,7 +105,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             GamePacketTypes.CLIENTBOUND_PLAYER_COMBAT_KILL, GamePacketTypes.CLIENTBOUND_PLAYER_ABILITIES,
             GamePacketTypes.CLIENTBOUND_PLAYER_LOOK_AT, GamePacketTypes.CLIENTBOUND_PLAYER_ROTATION,
             GamePacketTypes.CLIENTBOUND_TICKING_STATE, GamePacketTypes.CLIENTBOUND_TICKING_STEP,
-            GamePacketTypes.CLIENTBOUND_COMMANDS, GamePacketTypes.CLIENTBOUND_COMMAND_SUGGESTIONS,
+            CommonPacketTypes.CLIENTBOUND_COMMANDS, GamePacketTypes.CLIENTBOUND_COMMAND_SUGGESTIONS,
             GamePacketTypes.CLIENTBOUND_CUSTOM_CHAT_COMPLETIONS,
             GamePacketTypes.CLIENTBOUND_AWARD_STATS, GamePacketTypes.CLIENTBOUND_DEBUG_SAMPLE,
             GamePacketTypes.CLIENTBOUND_DEBUG_BLOCK_VALUE, GamePacketTypes.CLIENTBOUND_DEBUG_CHUNK_VALUE,
@@ -130,7 +130,8 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             GamePacketTypes.CLIENTBOUND_TELEPORT_ENTITY, GamePacketTypes.CLIENTBOUND_ROTATE_HEAD,
             GamePacketTypes.CLIENTBOUND_SET_ENTITY_DATA, GamePacketTypes.CLIENTBOUND_SET_EQUIPMENT,
             GamePacketTypes.CLIENTBOUND_SET_PASSENGERS, GamePacketTypes.CLIENTBOUND_SET_ENTITY_LINK,
-            GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION, GamePacketTypes.CLIENTBOUND_UPDATE_ATTRIBUTES,
+            GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION, GamePacketTypes.CLIENTBOUND_ADD_ENTITY_MOTION,
+            GamePacketTypes.CLIENTBOUND_UPDATE_ATTRIBUTES,
             GamePacketTypes.CLIENTBOUND_UPDATE_MOB_EFFECT, GamePacketTypes.CLIENTBOUND_REMOVE_MOB_EFFECT,
             GamePacketTypes.CLIENTBOUND_ENTITY_EVENT, GamePacketTypes.CLIENTBOUND_PROJECTILE_POWER,
             GamePacketTypes.CLIENTBOUND_MOVE_MINECART_ALONG_TRACK, GamePacketTypes.CLIENTBOUND_MOVE_VEHICLE);
@@ -139,7 +140,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             GamePacketTypes.CLIENTBOUND_SET_ENTITY_DATA, GamePacketTypes.CLIENTBOUND_DAMAGE_EVENT,
             GamePacketTypes.CLIENTBOUND_HURT_ANIMATION, GamePacketTypes.CLIENTBOUND_UPDATE_ATTRIBUTES,
             GamePacketTypes.CLIENTBOUND_UPDATE_MOB_EFFECT, GamePacketTypes.CLIENTBOUND_REMOVE_MOB_EFFECT,
-            GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION);
+            GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION, GamePacketTypes.CLIENTBOUND_ADD_ENTITY_MOTION);
 
     private static final int ENTITY_EVENT = WorldRecording.id(GamePacketTypes.CLIENTBOUND_ENTITY_EVENT);
 
@@ -147,7 +148,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             GamePacketTypes.CLIENTBOUND_MOVE_ENTITY_POS, GamePacketTypes.CLIENTBOUND_MOVE_ENTITY_POS_ROT,
             GamePacketTypes.CLIENTBOUND_MOVE_ENTITY_ROT, GamePacketTypes.CLIENTBOUND_ENTITY_POSITION_SYNC,
             GamePacketTypes.CLIENTBOUND_TELEPORT_ENTITY, GamePacketTypes.CLIENTBOUND_ROTATE_HEAD,
-            GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION);
+            GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION, GamePacketTypes.CLIENTBOUND_ADD_ENTITY_MOTION);
 
     private static final long STEERED_MS = 1000;
 
@@ -215,6 +216,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             GamePacketTypes.CLIENTBOUND_SET_CHUNK_CACHE_RADIUS, GamePacketTypes.CLIENTBOUND_SET_DEFAULT_SPAWN_POSITION,
             GamePacketTypes.CLIENTBOUND_SET_DISPLAY_OBJECTIVE, GamePacketTypes.CLIENTBOUND_SET_ENTITY_DATA,
             GamePacketTypes.CLIENTBOUND_SET_ENTITY_LINK, GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION,
+            GamePacketTypes.CLIENTBOUND_ADD_ENTITY_MOTION,
             GamePacketTypes.CLIENTBOUND_SET_EQUIPMENT, GamePacketTypes.CLIENTBOUND_SET_EXPERIENCE,
             GamePacketTypes.CLIENTBOUND_SET_HEALTH, GamePacketTypes.CLIENTBOUND_SET_HELD_SLOT,
             GamePacketTypes.CLIENTBOUND_SET_OBJECTIVE, GamePacketTypes.CLIENTBOUND_SET_PASSENGERS,
@@ -254,7 +256,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
 
     private static net.minecraft.network.chat.Component harmless(net.minecraft.network.chat.Component line) {
         net.minecraft.network.chat.MutableComponent out = net.minecraft.network.chat.Component.empty();
-        line.visit((style, text) -> {
+        line.visitUnbounded((style, text) -> {
             out.append(net.minecraft.network.chat.Component.literal(text).withStyle(
                     style.withClickEvent(null).withHoverEvent(null).withInsertion(null)));
             return Optional.empty();
@@ -366,6 +368,8 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
     private int ticks;
 
     private final List<ReplayTrace.Moment> chat = new ArrayList<>();
+
+    private final List<Integer> chatFrom = new ArrayList<>();
     private int chatCursor;
 
     private ReplayPlayback(Minecraft minecraft, LoadedReplay replay, List<WorldRecording> worlds, Screen returnTo) {
@@ -383,29 +387,44 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
     }
 
     private void gatherChat() {
-        for (Racer racer : this.racers) {
+        List<Object[]> lines = new ArrayList<>();
+        for (int from = 0; from < this.racers.size(); from++) {
+            Racer racer = this.racers.get(from);
             for (ReplayTrace.Moment moment : racer.view.trace().moments()) {
                 if (moment.type() != com.vivet.speedrun.replay.ReplayMoment.CHAT) continue;
                 if (moment.text() == null || moment.text().isBlank()) continue;
                 boolean twice = false;
-                for (ReplayTrace.Moment kept : this.chat) {
-                    if (java.util.Objects.equals(kept.who(), moment.who()) && kept.text().equals(moment.text())
-                            && Math.abs(kept.centis() - moment.centis()) <= 100) {
+                for (Object[] kept : lines) {
+                    ReplayTrace.Moment line = (ReplayTrace.Moment) kept[0];
+                    if (java.util.Objects.equals(line.who(), moment.who()) && line.text().equals(moment.text())
+                            && Math.abs(line.centis() - moment.centis()) <= 100) {
                         twice = true;
                         break;
                     }
                 }
-                if (!twice) this.chat.add(moment);
+                if (!twice) lines.add(new Object[] { moment, from });
             }
         }
-        this.chat.sort(java.util.Comparator.comparingInt(ReplayTrace.Moment::centis));
+        lines.sort(java.util.Comparator.comparingInt(line -> ((ReplayTrace.Moment) line[0]).centis()));
+        for (Object[] line : lines) {
+            this.chat.add((ReplayTrace.Moment) line[0]);
+            this.chatFrom.add((Integer) line[1]);
+        }
+    }
+
+    private boolean heardHere(int index) {
+        String who = this.chat.get(index).who();
+        for (Racer racer : this.racers) {
+            if (who != null && who.equalsIgnoreCase(racer.name())) return true;
+        }
+        return this.chatFrom.get(index) == this.watching;
     }
 
     private void sayChatTo(long target, boolean jumping) {
         int reached = watched().world.meta.raceCentis(Math.max(0, target));
         while (this.chatCursor < this.chat.size() && this.chat.get(this.chatCursor).centis() <= reached) {
-            ReplayTrace.Moment line = this.chat.get(this.chatCursor++);
-            if (!jumping) say(line);
+            int index = this.chatCursor++;
+            if (!jumping && heardHere(index)) say(this.chat.get(index));
         }
     }
 
@@ -533,7 +552,8 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
                 Map.of(),
                 ServerLinks.EMPTY,
                 new HashMap<>(),
-                true);
+                true,
+                net.minecraft.commands.SuggestionBox.EMPTY);
         this.connection.setupInboundProtocol(ConfigurationProtocols.CLIENTBOUND,
                 new ClientConfigurationPacketListenerImpl(this.minecraft, this.connection, cookie));
         this.connection.setupOutboundProtocol(ConfigurationProtocols.SERVERBOUND);
@@ -842,7 +862,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             }
         }
         handle(new ClientboundRespawnPacket(new CommonPlayerSpawnInfo(level.dimensionTypeRegistration(),
-                RESET_LEVEL, 0L, GameType.SPECTATOR, Optional.of(GameType.SPECTATOR), false, false, Optional.empty(), 0,
+                RESET_LEVEL, GameType.SPECTATOR, Optional.of(GameType.SPECTATOR), false, Optional.empty(), 0,
                 level.getSeaLevel()), (byte) 0));
     }
 
@@ -1141,10 +1161,12 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
             this.minecraft.level.addBreakingBlockEffects(racer.mining, face, false);
 
             if (racer.miningTicks % 4 == 0) {
-                SoundType sound = state.getSoundType();
-                this.minecraft.level.playLocalSound(racer.mining, sound.getHitSound(),
-                        net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 8.0F,
-                        sound.getPitch() * 0.5F, false);
+                BlockSoundSet sound = state.getSounds(this.minecraft.level);
+                if (sound.hitSound().isPresent()) {
+                    this.minecraft.level.playLocalSound(racer.mining, sound.hitSound().get(),
+                            net.minecraft.sounds.SoundSource.BLOCKS, (sound.volume() + 1.0F) / 8.0F,
+                            sound.pitch() * 0.5F, false);
+                }
             }
             racer.miningTicks++;
         }
@@ -1488,8 +1510,7 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
                 return;
             }
             if (packet instanceof ClientboundExplodePacket explode) {
-                handle(new ClientboundExplodePacket(explode.center(), explode.radius(), explode.blockCount(),
-                        Optional.empty(), explode.explosionParticle(), explode.explosionSound(), explode.blockParticles(), explode.playSound()));
+                handle(explode);
                 return;
             }
             if (packet instanceof ClientboundBlockDestructionPacket cracks) {
@@ -1623,8 +1644,8 @@ public final class ReplayPlayback implements ReplayScreens.Watched {
     }
 
     private static CommonPlayerSpawnInfo asSpectator(CommonPlayerSpawnInfo info) {
-        return new CommonPlayerSpawnInfo(info.dimensionType(), info.dimension(), info.seed(), GameType.SPECTATOR,
-                Optional.of(GameType.SPECTATOR), info.isDebug(), info.isFlat(), info.lastDeathLocation(), info.portalCooldown(),
+        return new CommonPlayerSpawnInfo(info.dimensionType(), info.dimension(), GameType.SPECTATOR,
+                Optional.of(GameType.SPECTATOR), info.isFlat(), info.lastDeathLocation(), info.portalCooldown(),
                 info.seaLevel());
     }
 

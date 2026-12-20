@@ -5,7 +5,7 @@ import com.vivet.speedrun.media.Media;
 import com.vivet.speedrun.media.MediaImages;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class EasterEgg {
@@ -101,7 +101,7 @@ public final class EasterEgg {
         int x = (screenWidth - width) / 2;
         int y = (screenHeight - height) / 2;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, showing, x, y, 0.0F, 0.0F,
+        graphics.blit(GuiPipeline.TEXTURED, showing, x, y, 0.0F, 0.0F,
                 width, height, width, height, Theme.withAlpha(0xFFFFFF, (int) (255 * alpha)));
 
         float flash = flash();

@@ -79,9 +79,9 @@ public class AccountBanner extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
-        float target = isHoveredOrFocused() ? 1.0F : 0.0F;
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        float partialTick = graphics.partialTicks();
+        float target = isHighlighted() ? 1.0F : 0.0F;
         this.hoverAmount += (target - this.hoverAmount) * Math.min(1.0F, partialTick * 0.5F);
 
         Font font = Minecraft.getInstance().font;

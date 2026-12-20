@@ -201,6 +201,8 @@ public final class Session {
 
     private static boolean lastDrawn;
 
+    private static boolean lastTie;
+
     private static final List<Racer> lastStandings = new ArrayList<>();
 
     private static boolean matchDecided;
@@ -613,6 +615,10 @@ public final class Session {
         return lastDrawn;
     }
 
+    public static boolean wasTie() {
+        return lastTie;
+    }
+
     public static String lastEndReason() {
         return lastEndReason;
     }
@@ -635,6 +641,7 @@ public final class Session {
         lastVoided = voided;
         lastConceded = false;
         lastDrawn = false;
+        lastTie = false;
         lastPublic = publicMatch;
         lastPrivate = isActive() && !publicMatch;
         lastMultiplayer = racers.size() > 1 || matchSize > 1;
@@ -717,6 +724,7 @@ public final class Session {
         lastVoided = false;
         lastConceded = false;
         lastDrawn = false;
+        lastTie = false;
         lastPublic = false;
         lastPrivate = false;
         lastMultiplayer = false;
@@ -913,7 +921,7 @@ public final class Session {
         SessionMessage message = switch (frame.op) {
             case "verdict" -> SessionMessage.fromVerdict(frame.winner, frame.seconds,
                     voidLine(frame, localName), frame.walkover, frame.voided, frame.conceded,
-                    frame.matchId);
+                    frame.tie, frame.matchId);
             case "labels" -> SessionMessage.labels(frame.labels, frame.uuids,
                     com.vivet.speedrun.p2p.RelayConnection.slotsOf(frame.looks));
             case "away" -> SessionMessage.presence(SessionMessage.Type.AWAY, frame.name,
@@ -1721,6 +1729,7 @@ public final class Session {
                 lastConceded = Boolean.TRUE.equals(message.conceded);
 
                 lastDrawn = matchWinner.isEmpty() && !walkover && !noResult;
+                lastTie = lastDrawn && Boolean.TRUE.equals(message.tie);
 
                 if (publicMatch && walkover) {
                     publicOver = true;

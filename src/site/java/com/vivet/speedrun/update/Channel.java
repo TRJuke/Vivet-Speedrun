@@ -23,7 +23,7 @@ public final class Channel {
     static void checkAtLaunch() {
         if (!ConfigManager.get().autoUpdates) return;
 
-        String minecraft = net.minecraft.SharedConstants.getCurrentVersion().name();
+        String minecraft = com.vivet.speedrun.GameVersion.name();
         String url = "https://" + SITE + "/update/" + URLEncoder.encode(minecraft, StandardCharsets.UTF_8)
                 + ".json";
 

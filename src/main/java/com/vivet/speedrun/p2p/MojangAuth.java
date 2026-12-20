@@ -159,7 +159,7 @@ public final class MojangAuth {
         }
 
         static String minecraftVersion() {
-            return net.minecraft.SharedConstants.getCurrentVersion().name();
+            return com.vivet.speedrun.GameVersion.name();
         }
     }
 

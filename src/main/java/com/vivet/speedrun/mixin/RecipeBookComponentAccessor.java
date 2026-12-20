@@ -3,21 +3,28 @@ package com.vivet.speedrun.mixin;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookPage;
-import net.minecraft.client.gui.screens.recipebook.RecipeBookTabButton;
+import net.minecraft.client.gui.components.tabs.TabManager;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeButton;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-import java.util.List;
-
 @Mixin(RecipeBookComponent.class)
 public interface RecipeBookComponentAccessor {
-    @Accessor("tabButtons")
-    List<RecipeBookTabButton> vivet$tabs();
+    @Accessor("tabBar")
+    TabNavigationBar vivet$tabBar();
 
-    @Accessor("selectedTab")
-    RecipeBookTabButton vivet$selectedTab();
+    @Accessor("tabManager")
+    TabManager vivet$tabManager();
+
+    @Accessor("overlay")
+    OverlayRecipeComponent vivet$overlay();
+
+    @Invoker("tryOpenOverlay")
+    boolean vivet$openOverlay(RecipeButton button);
 
     @Accessor("searchBox")
     EditBox vivet$searchBox();
@@ -28,9 +35,6 @@ public interface RecipeBookComponentAccessor {
     @Accessor("recipeBookPage")
     RecipeBookPage vivet$page();
 
-    @Invoker("replaceSelected")
-    void vivet$select(RecipeBookTabButton tab);
-
     @Invoker("updateCollections")
     void vivet$updateCollections(boolean resetPage, boolean filtering);
 
@@ -39,10 +43,4 @@ public interface RecipeBookComponentAccessor {
 
     @Invoker("isCraftingSlot")
     boolean vivet$isCraftingSlot(net.minecraft.world.inventory.Slot slot);
-
-    @Invoker("getXOrigin")
-    int vivet$xOrigin();
-
-    @Invoker("getYOrigin")
-    int vivet$yOrigin();
 }

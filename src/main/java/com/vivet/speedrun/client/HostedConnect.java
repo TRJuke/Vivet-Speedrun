@@ -115,6 +115,25 @@ public final class HostedConnect {
         return server != null && server == current;
     }
 
+    public static boolean isRaceAddress(String host, int port) {
+        ServerData server = current;
+        if (server == null || host == null) return false;
+        ServerAddress address = ServerAddress.parseString(server.ip);
+        int query = host.indexOf('?');
+        String bare = query < 0 ? host : host.substring(0, query);
+        if (address.getPort() == port && address.getHost().equalsIgnoreCase(bare)) return true;
+        if (query < 0) return false;
+
+        for (String pair : host.substring(query + 1).split("&")) {
+            if (!pair.startsWith("_o=")) continue;
+
+            ServerAddress origin = ServerAddress.parseString(java.net.URLDecoder.decode(pair.substring(3),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            return origin.getPort() == address.getPort() && origin.getHost().equalsIgnoreCase(address.getHost());
+        }
+        return false;
+    }
+
     public static boolean raced() {
         return current != null;
     }

@@ -3,10 +3,10 @@ package com.vivet.speedrun.media;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.vivet.speedrun.VivetSpeedrun;
 
+import com.vivet.speedrun.client.ui.ImageTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
@@ -67,7 +67,7 @@ public final class MediaImages {
         Prepared prepared = uploaded.get(id);
         if (prepared == null || prepared.id() == null) return false;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, prepared.id(), x, y, 0.0F, 0.0F,
+        graphics.blit(GuiPipeline.TEXTURED, prepared.id(), x, y, 0.0F, 0.0F,
                 width, height, prepared.width(), prepared.height(),
                 prepared.width(), prepared.height(), tint);
         return true;
@@ -87,7 +87,7 @@ public final class MediaImages {
         int takeW = Math.min(sourceW, Math.max(1, Math.round(sourceH * (width / (float) height))));
         int takeH = Math.min(sourceH, Math.max(1, Math.round(sourceW * (height / (float) width))));
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, prepared.id(), x, y,
+        graphics.blit(GuiPipeline.TEXTURED, prepared.id(), x, y,
                 (sourceW - takeW) / 2.0F, (sourceH - takeH) / 2.0F,
                 width, height, takeW, takeH, sourceW, sourceH, tint);
         return true;
@@ -138,12 +138,12 @@ public final class MediaImages {
                 Identifier texture = Identifier.fromNamespaceAndPath(
                         VivetSpeedrun.MOD_ID, "media/" + id.replace('.', '/'));
 
-                minecraft.getTextureManager().register(
-                        texture, new DynamicTexture(() -> "vivet media " + id, image));
+                ImageTextures.register(texture, "vivet media " + id, image);
 
                 uploaded.put(id, new Prepared(texture,
                         image.getWidth() / (float) Math.max(1, image.getHeight()),
                         image.getWidth(), image.getHeight()));
+                image.close();
             } catch (Exception e) {
                 VivetSpeedrun.LOGGER.warn("Could not load image {}",
                         id, e);

@@ -1,12 +1,14 @@
 package com.vivet.speedrun.mixin;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
+import java.util.List;
 import java.util.Set;
 
 @Mixin(AbstractContainerScreen.class)
@@ -24,7 +26,10 @@ public interface QuickCraftAccessor {
     void vivet$setDragType(int type);
 
     @Accessor("quickCraftSlots")
-    Set<Slot> vivet$dragSlots();
+    Set<SlotWidget> vivet$dragSlots();
+
+    @Accessor("slotGroups")
+    List<SlotGroup> vivet$slotGroups();
 
     @Invoker("recalculateQuickCraftRemaining")
     void vivet$recalculate();

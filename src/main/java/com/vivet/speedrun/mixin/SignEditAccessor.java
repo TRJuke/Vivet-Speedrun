@@ -15,12 +15,6 @@ public interface SignEditAccessor {
     @Accessor("messages")
     String[] vivet$messages();
 
-    @Accessor("line")
-    int vivet$line();
-
-    @Accessor("line")
-    void vivet$setLine(int line);
-
     @Accessor("slot")
     SignTextSlot vivet$slot();
 }

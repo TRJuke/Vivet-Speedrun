@@ -22,7 +22,7 @@ import com.vivet.speedrun.p2p.Wardrobe;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
@@ -458,10 +458,10 @@ public class VivetTitleScreen extends VivetScreen {
     }
 
     private void drawLogo(GuiGraphicsExtractor graphics) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, this.logoX, this.logoY,
+        graphics.blit(GuiPipeline.TEXTURED, LOGO, this.logoX, this.logoY,
                 0.0F, 0.0F, LOGO_W, LOGO_H, LOGO_W, LOGO_H, 0xFFFFFFFF);
 
-        Wordmark.sweep(graphics, LOGO_SHINE, this.logoX, this.logoY, LOGO_W, LOGO_H, 1.0F);
+        Wordmark.glow(graphics, LOGO_SHINE, this.logoX, this.logoY, LOGO_W, LOGO_H, 1.0F);
     }
 
     private void drawFooterLine(GuiGraphicsExtractor graphics) {

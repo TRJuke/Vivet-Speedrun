@@ -49,8 +49,8 @@ final class PointerSender {
         }
 
         var window = minecraft.getWindow();
-        double mouseX = minecraft.mouseHandler.xpos() * screen.width / Math.max(1, window.getScreenWidth());
-        double mouseY = minecraft.mouseHandler.ypos() * screen.height / Math.max(1, window.getScreenHeight());
+        double mouseX = minecraft.mouseHandler.getScaledXPos(window) * screen.width / Math.max(1, window.getGuiScaledWidth());
+        double mouseY = minecraft.mouseHandler.getScaledYPos(window) * screen.height / Math.max(1, window.getGuiScaledHeight());
         int left = container ? ((ContainerScreenAccessor) (Object) screen).vivet$leftPos() : screen.width / 2;
         int top = container ? ((ContainerScreenAccessor) (Object) screen).vivet$topPos() : screen.height / 2;
         int x = clamp((int) Math.round((mouseX - left) * 4));

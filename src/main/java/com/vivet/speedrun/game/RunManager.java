@@ -475,7 +475,7 @@ public final class RunManager {
             broadcast(server, Component.translatable("vivet.message.sudden_death_on")
                     .withStyle(ChatFormatting.RED));
         }
-        playSound(server, SoundEvents.UI_TOAST_IN);
+        playSound(server, SoundEvents.UI_TOAST_IN.value());
     }
 
     private static Component displayName() {

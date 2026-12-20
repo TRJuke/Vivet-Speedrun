@@ -28,10 +28,10 @@ public class Dropdown extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        float partialTick = graphics.partialTicks();
         boolean expanded = Boolean.TRUE.equals(this.open.get());
-        float target = isHoveredOrFocused() || expanded ? 1.0F : 0.0F;
+        float target = isHighlighted() || expanded ? 1.0F : 0.0F;
         this.hoverAmount += (target - this.hoverAmount) * Math.min(1.0F, partialTick * 0.5F);
 
         int accent = this.valueColor.get();
@@ -61,6 +61,17 @@ public class Dropdown extends AbstractWidget {
             int y = pointUp ? centerY + i - rows / 2 : centerY - i + rows / 2;
             Theme.fill(graphics, centerX - half, y, centerX + half, y + 1, color);
         }
+    }
+
+    public static void drawListFrame(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
+                                     int x, int y, int width, int height) {
+        int fx = x - 1;
+        int fy = y - 1;
+        int fw = width + 2;
+        int fh = height + 2;
+        Theme.fill(graphics, fx + 2, fy + fh, fx + fw - 2, fy + fh + 3, 0x66000000);
+        Theme.fill(graphics, fx, fy, fx + fw, fy + fh, Theme.withAlpha(Theme.PANEL, 0xFF));
+        Theme.roundedOutline(graphics, fx, fy, fw, fh, Theme.BORDER_STRONG);
     }
 
     @Override

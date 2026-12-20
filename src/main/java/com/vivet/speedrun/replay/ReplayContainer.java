@@ -18,6 +18,8 @@ public final class ReplayContainer {
     public static final int SECTION_WORLD_INDEX = 4;
     public static final int SECTION_WORLD = 5;
 
+    public static final int SECTION_WORLD_INDEX_MORE = 6;
+
     public static final int WORLD_PLAY = 0;
     public static final int WORLD_CONFIG = 1;
 
@@ -45,8 +47,6 @@ public final class ReplayContainer {
 
     public static final int HEAD_BYTES = 256 * 1024;
 
-    public static final long MAX_FILE_BYTES = 512L * 1024 * 1024;
-
     public static final int BLOCK_TARGET = 256 * 1024;
     public static final int MAX_BLOCK_RAW = 16 * 1024 * 1024;
 
@@ -56,8 +56,8 @@ public final class ReplayContainer {
     private static final int MAX_HOLDS = 4_096;
     private static final int MAX_BODY_RAW = 128 * 1024 * 1024;
 
-    public static final long MAX_TOTAL_RAW = 1024L * 1024 * 1024;
-    public static final int MAX_TOTAL_RECORDS = 4_000_000;
+    public static final long OLDER_GAMES_MAX_RAW = 1024L * 1024 * 1024;
+    public static final int OLDER_GAMES_MAX_RECORDS = 4_000_000;
 
     public static final long MAX_GAP_MS = 24L * 60 * 60 * 1000;
     public static final int MAX_BLOCK_RECORDS = 1_000_000;
@@ -232,6 +232,28 @@ public final class ReplayContainer {
         return deflate(out.toByteArray(), Deflater.BEST_COMPRESSION);
     }
 
+    public static int olderGamesOpen(List<Block> blocks) {
+        long raw = 0;
+        long records = 0;
+        for (int i = 0; i < blocks.size(); i++) {
+            raw += blocks.get(i).raw();
+            records += blocks.get(i).records();
+            if (raw > OLDER_GAMES_MAX_RAW || records > OLDER_GAMES_MAX_RECORDS) return i;
+        }
+        return blocks.size();
+    }
+
+    public static List<Block> decodeIndex(byte[] first, byte[] more, long worldLength) {
+        List<Block> blocks = decodeIndex(first, worldLength);
+        if (blocks == null || more == null) return blocks;
+        List<Block> rest = decodeIndex(more, worldLength);
+        if (rest == null) return null;
+        List<Block> all = new ArrayList<>(blocks.size() + rest.size());
+        all.addAll(blocks);
+        all.addAll(rest);
+        return List.copyOf(all);
+    }
+
     public static List<Block> decodeIndex(byte[] deflated, long worldLength) {
         byte[] raw = inflate(deflated, 64 * 1024 * 1024);
         if (raw == null) return null;
@@ -240,8 +262,6 @@ public final class ReplayContainer {
             int count = readInt(raw, at);
             if (count < 0 || count > MAX_BLOCKS) return null;
             List<Block> blocks = new ArrayList<>(count);
-            long totalRaw = 0;
-            long totalRecords = 0;
             for (int i = 0; i < count; i++) {
                 Block block = new Block(readLong(raw, at), readInt(raw, at), readInt(raw, at),
                         readLong(raw, at), readLong(raw, at), readInt(raw, at));
@@ -250,10 +270,6 @@ public final class ReplayContainer {
                         || block.records() < 0 || block.records() > MAX_BLOCK_RECORDS) {
                     return null;
                 }
-
-                totalRaw += block.raw();
-                totalRecords += block.records();
-                if (totalRaw > MAX_TOTAL_RAW || totalRecords > MAX_TOTAL_RECORDS) return null;
                 blocks.add(block);
             }
             return List.copyOf(blocks);

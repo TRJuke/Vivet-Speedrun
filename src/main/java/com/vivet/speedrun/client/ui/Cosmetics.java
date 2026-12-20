@@ -11,7 +11,7 @@ import com.vivet.speedrun.p2p.Wardrobe;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -362,7 +362,7 @@ public final class Cosmetics {
         int steps = Math.max(1, room / source);
         int size = steps * source;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture,
+        graphics.blit(GuiPipeline.TEXTURED, texture,
                 x + (width - size) / 2, y + (height - size) / 2, 0.0F, 0.0F,
                 size, size, source, source, source, source, tint);
     }
@@ -466,7 +466,7 @@ public final class Cosmetics {
 
         Identifier drawn = item.set == null ? null : DRAWN_DISC_TEXTURES.get(item.set);
         if (drawn != null) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, drawn, left, top, 0.0F, 0.0F,
+            graphics.blit(GuiPipeline.TEXTURED, drawn, left, top, 0.0F, 0.0F,
                     size, size, 16, 16, 16, 16, tint);
             return;
         }
@@ -474,7 +474,7 @@ public final class Cosmetics {
         int index = Wardrobe.setsInOrder().indexOf(item.set);
 
         if (index >= 0 && index < DISCS.length) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, DISCS[index], left, top, 0.0F, 0.0F,
+            graphics.blit(GuiPipeline.TEXTURED, DISCS[index], left, top, 0.0F, 0.0F,
                     size, size, 16, 16, 16, 16, tint);
             return;
         }
@@ -582,7 +582,7 @@ public final class Cosmetics {
         int w = steps * LOCK_W;
         int h = steps * LOCK_H;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, LOCK,
+        graphics.blit(GuiPipeline.TEXTURED, LOCK,
                 x + (width - w) / 2, y + (height - h) / 2, 0.0F, 0.0F,
                 w, h, LOCK_W, LOCK_H, LOCK_W, LOCK_H, 0xFFFFFFFF);
     }

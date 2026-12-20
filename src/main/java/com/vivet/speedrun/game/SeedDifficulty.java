@@ -38,6 +38,13 @@ public final class SeedDifficulty {
 
     static final Difficulty GATED_UP_TO = Difficulty.MEDIUM;
 
+    private static final java.util.Set<String> GATED_IN_HARD = java.util.Set.of("music_disc_flurry");
+
+    static boolean gateBinds(String ratingKey, Difficulty tier) {
+        if (tier.ordinal() <= GATED_UP_TO.ordinal()) return true;
+        return tier == Difficulty.HARD && GATED_IN_HARD.contains(ratingKey);
+    }
+
     public enum Group {
         OAK("oak",
                 Biomes.FOREST, Biomes.FLOWER_FOREST, Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS,
@@ -94,9 +101,11 @@ public final class SeedDifficulty {
         LEAF_LITTER("forest / dark forest / wooded badlands",
                 Biomes.FOREST, Biomes.DARK_FOREST, Biomes.WOODED_BADLANDS),
 
-        WHITE_SOURCES("flower forest / meadow / leaf litter",
+        WHITE_SOURCES("flowers / leaf litter / cherry grove",
                 Biomes.FLOWER_FOREST, Biomes.MEADOW,
-                Biomes.FOREST, Biomes.DARK_FOREST, Biomes.WOODED_BADLANDS),
+                Biomes.FOREST, Biomes.DARK_FOREST, Biomes.WOODED_BADLANDS,
+                Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS,
+                Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.CHERRY_GROVE),
         SUNFLOWER_PLAINS("sunflower plains", Biomes.SUNFLOWER_PLAINS),
         WILDFLOWERS("birch forest / meadow",
                 Biomes.BIRCH_FOREST, Biomes.MEADOW, Biomes.OLD_GROWTH_BIRCH_FOREST),
@@ -160,7 +169,28 @@ public final class SeedDifficulty {
 
         MOSSY("jungle / old growth taiga",
                 Biomes.JUNGLE, Biomes.SPARSE_JUNGLE, Biomes.BAMBOO_JUNGLE,
-                Biomes.OLD_GROWTH_SPRUCE_TAIGA, Biomes.OLD_GROWTH_PINE_TAIGA);
+                Biomes.OLD_GROWTH_SPRUCE_TAIGA, Biomes.OLD_GROWTH_PINE_TAIGA),
+
+        DEAD_BUSH("desert / badlands / swamps / old growth taiga",
+                Biomes.DESERT, Biomes.BADLANDS, Biomes.ERODED_BADLANDS, Biomes.WOODED_BADLANDS,
+                Biomes.SWAMP, Biomes.MANGROVE_SWAMP,
+                Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.OLD_GROWTH_SPRUCE_TAIGA),
+
+        PUFFERFISH("warm / lukewarm ocean",
+                Biomes.WARM_OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.DEEP_LUKEWARM_OCEAN),
+
+        TROPICAL_FISH("warm / lukewarm ocean / lush caves / mangrove swamp",
+                Biomes.WARM_OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.DEEP_LUKEWARM_OCEAN,
+                Biomes.LUSH_CAVES, Biomes.MANGROVE_SWAMP),
+
+        ICE_CAVES("ice caves", Biomes.ICE_CAVES),
+
+        FROSTBITE("frostbites",
+                Biomes.SNOWY_PLAINS, Biomes.ICE_SPIKES, Biomes.SNOWY_SLOPES,
+                Biomes.FROZEN_PEAKS, Biomes.JAGGED_PEAKS, Biomes.FROZEN_RIVER,
+                Biomes.FROZEN_OCEAN, Biomes.DEEP_FROZEN_OCEAN, Biomes.ICE_CAVES),
+
+        IGLOO("igloos", Biomes.SNOWY_PLAINS, Biomes.SNOWY_TAIGA, Biomes.SNOWY_SLOPES);
 
         private final String label;
         private final List<ResourceKey<Biome>> biomes;
@@ -226,6 +256,10 @@ public final class SeedDifficulty {
         "_concrete_stairs", "_concrete_slab",
     };
 
+    private static final String[] DYED_TERRACOTTA_COLOURS = {
+        "lime", "green", "cyan", "light_blue", "blue", "purple", "magenta", "pink", "gray", "black",
+    };
+
     private static final String[] WOOL_SUFFIXES = {
         "_wool", "_carpet", "_bed", "_banner", "_wool_stairs", "_wool_slab", "_cushion",
     };
@@ -279,12 +313,16 @@ public final class SeedDifficulty {
         item(Group.CACTUS, WALK, "green_dye", "lime_dye", "cyan_dye");
         item(Group.JUNGLE, WALK, "brown_dye");
 
-        item(Group.PLAINS_FLOWERS, NEAR, "purple_dye", "cyan_dye");
+        item(Group.PLAINS_FLOWERS, NEAR, "purple_dye");
 
         item(Group.MUSHROOMS, NEAR,
                 "brown_mushroom", "red_mushroom", "mushroom_stew",
                 "brown_mushroom_block", "red_mushroom_block", "mushroom_stem");
         item(Group.CACTUS, NEAR, "short_dry_grass", "tall_dry_grass");
+
+        item(Group.DARK_FOREST, NEAR, "suspicious_stew");
+
+        item(Group.WHITE_SOURCES, NEAR, "bone_meal");
 
         item(Group.WARM_OCEAN, NEAR, "sea_pickle");
         item(Group.CACTUS, NEAR, "sea_pickle");
@@ -307,6 +345,22 @@ public final class SeedDifficulty {
                 "mossy_cobblestone_wall", "mossy_stone_bricks", "mossy_stone_brick_slab",
                 "mossy_stone_brick_stairs", "mossy_stone_brick_wall");
         item(Group.WETLAND, WALK, "lily_pad", "firefly_bush");
+
+        item(Group.SAVANNA, WALK, "wolf_armor", "armadillo_scute");
+
+        item(Group.BAMBOO, WALK, "scaffolding");
+        item(Group.DEAD_BUSH, WALK, "dead_bush");
+
+        item(Group.PUFFERFISH, WALK, "pufferfish_bucket");
+        item(Group.TROPICAL_FISH, WALK, "tropical_fish_bucket");
+
+        item(Group.SNOWY, WALK, "snow_bricks", "snow_brick_slab", "snow_brick_stairs", "snow_brick_wall",
+                "packed_ice_bricks", "packed_ice_brick_slab", "packed_ice_brick_stairs",
+                "packed_ice_brick_wall", "chiseled_packed_ice");
+        item(Group.ICE_CAVES, WALK, "ice_crystal", "icicle");
+        item(Group.FROSTBITE, WALK, "ice_ball");
+
+        item(Group.IGLOO, WALK, "music_disc_flurry");
         item(Group.OAK, WALK, "apple");
         item(Group.OCEAN, WALK,
                 "kelp", "cod", "cooked_cod", "salmon", "cooked_salmon", "ink_sac", "seagrass");
@@ -365,6 +419,12 @@ public final class SeedDifficulty {
 
                 if (far) NO_FAMILY_GATE.add(colour + suffix);
             }
+        }
+
+        for (String colour : DYED_TERRACOTTA_COLOURS) {
+            List<Gate> dye = BY_ITEM.getOrDefault(colour + "_dye", List.of());
+            List<List<Gate>> recipes = EITHER.get(colour + "_dye");
+            given += give(colour + "_terracotta", dye) + giveEither(colour + "_terracotta", recipes);
         }
 
         given += brownWoolFollowsTheSheep();
@@ -479,7 +539,7 @@ public final class SeedDifficulty {
         try {
             BiomeSource source = level.getChunkSource().getGenerator().getBiomeSource();
 
-            net.minecraft.world.level.biome.BiomeResolver resolver =
+            net.minecraft.world.level.biome.NoiseBiomeResolver resolver =
                     source.createCachingResolver(level.getChunkSource().randomState());
 
             Map<Holder<Biome>, Long> memo = new java.util.IdentityHashMap<>();
@@ -677,6 +737,9 @@ public final class SeedDifficulty {
 
         NO_FAMILY_GATE.stream().sorted()
                 .forEach(id -> out.append("n ").append(id).append(NEWLINE));
+
+        GATED_IN_HARD.stream().sorted()
+                .forEach(id -> out.append("x ").append(id).append(NEWLINE));
 
         EITHER.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
             out.append("e ").append(e.getKey());

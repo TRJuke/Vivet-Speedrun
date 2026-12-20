@@ -3,7 +3,7 @@ package com.vivet.speedrun.client.ui;
 import com.vivet.speedrun.VivetSpeedrun;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class VanillaIcon {
@@ -161,7 +161,7 @@ public final class VanillaIcon {
         }
 
         if (kind == Kind.HEAD) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, HEAD_ISO,
+            graphics.blit(GuiPipeline.TEXTURED, HEAD_ISO,
                     cx - HEAD_W / 2, cy - HEAD_H / 2, 0.0F, 0.0F,
                     HEAD_W, HEAD_H, HEAD_W, HEAD_H, tint);
             return;
@@ -177,7 +177,7 @@ public final class VanillaIcon {
             case INGOT -> flat(graphics, GOLD_INGOT, tint);
             case COIN -> {
                 int frame = (int) ((System.currentTimeMillis() / COIN_FRAME_MS) % COIN_FRAMES);
-                graphics.blit(RenderPipelines.GUI_TEXTURED, COIN, 0, 0, frame * (float) SRC, 0.0F,
+                graphics.blit(GuiPipeline.TEXTURED, COIN, 0, 0, frame * (float) SRC, 0.0F,
                         SRC, SRC, SRC * COIN_FRAMES, SRC, tint);
             }
             case ARMOUR_STAND -> flat(graphics, ARMOUR_STAND, tint);
@@ -222,7 +222,7 @@ public final class VanillaIcon {
     }
 
     private static void flat(GuiGraphicsExtractor graphics, Identifier texture, int tint, int src) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0.0F, 0.0F,
+        graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, 0.0F, 0.0F,
                 src, src, src, src, tint);
     }
 

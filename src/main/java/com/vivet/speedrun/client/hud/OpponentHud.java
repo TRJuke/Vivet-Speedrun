@@ -1,6 +1,9 @@
 package com.vivet.speedrun.client.hud;
 
 import com.vivet.speedrun.client.screen.OpponentCard;
+import com.vivet.speedrun.client.ui.BigText;
+import com.vivet.speedrun.client.ui.Cosmetics;
+import com.vivet.speedrun.client.ui.Clip;
 import com.vivet.speedrun.client.ui.Marquee;
 import com.vivet.speedrun.client.ui.NameLabel;
 import com.vivet.speedrun.client.ui.PlayerHead;
@@ -10,6 +13,8 @@ import com.vivet.speedrun.client.ui.Theme;
 import com.vivet.speedrun.client.ui.UiScale;
 import com.vivet.speedrun.game.Time;
 import com.vivet.speedrun.p2p.MojangAuth;
+import com.vivet.speedrun.p2p.RankedApi;
+import com.vivet.speedrun.p2p.Wardrobe;
 import com.vivet.speedrun.session.Racer;
 import com.vivet.speedrun.session.Session;
 
@@ -21,240 +26,356 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class OpponentHud {
-    private static final int WIDTH = 232;
+    private static final int EMBLEM = 26;
 
-    private static final int PADDING = 10;
+    private static final int FEED = 3;
 
-    private static final int ROW_H = 11;
-
-    private static final int FACE = 28;
-
-    private static final int EMBLEM_W = 96;
-    private static final int EMBLEM_H = 84;
-
-    private static final int COMPACT_H = 30;
-
-    private static final float CLOCK_SCALE = 1.6F;
-    private static final int CLOCK_H = 15;
-
-    private static final float MAX_HEIGHT_SHARE = 0.66F;
-    private static final int ROOM_FOR_RUN_CARD = 214;
+    private static final int STAT_SCALE = 2;
 
     private OpponentHud() {
     }
 
     public static void render(GuiGraphicsExtractor graphics, Font font) {
+        if (Session.isActive() && Session.racers().size() >= 3) {
+            renderPlayers(graphics, font, Session.racers());
+            return;
+        }
         String name = opponentName();
         if (name.isEmpty()) return;
 
         OpponentCard.request(name);
 
-        MojangAuth.Profile held = OpponentCard.profileOf(name);
+        MojangAuth.Profile held = shownRecord(OpponentCard.profileOf(name));
         Racer racer = racerNamed(name);
+        List<Line> run = runLines(name, racer);
 
-        float opacity = 1.0F;
+        Line status = statusLine(name, racer);
+        float shrink = HudCard.shrink();
+        int x = UiScale.guiWidth(graphics) - HudCard.MARGIN - HudCard.WIDTH;
+        int y = HudCard.MARGIN;
+        int kept = HudCard.SHRUNK_HEIGHT + statusHeight(status);
+        HudCard.begin(graphics, x, y, HudCard.WIDTH,
+                HudCard.spring(measureHeight(held, status, run), kept, shrink),
+                HudCard.RADIUS);
 
-        boolean full = fits(graphics, name, held, racer);
-        int height = measureHeight(font, name, held, racer, full);
+        int cursor = y + HudCard.topPad(shrink);
+        cursor = drawWho(graphics, font, x, cursor, name, held);
+        cursor = drawStatus(graphics, font, x, cursor, status);
+        if (held != null) cursor = drawStats(graphics, font, x, cursor, held);
+        drawRun(graphics, font, x, cursor, run);
 
-        int x = UiScale.guiWidth(graphics) - WIDTH - 4;
-        int y = 4;
-
-        int accent = held == null ? Theme.TEXT_FAINT : Ranks.colorOf(Ranks.displayRank(held));
-
-        Theme.roundedRect(graphics, x, y, WIDTH, height, Theme.fade(Theme.PANEL, opacity));
-        Theme.roundedOutline(graphics, x, y, WIDTH, height, Theme.fade(Theme.BORDER, opacity));
-
-        int centre = x + WIDTH / 2;
-        int cursor = y + PADDING;
-
-        graphics.centeredText(font, Component.translatable("vivet.hud.racing"), centre, cursor,
-                Theme.fade(Theme.TEXT_FAINT, opacity));
-        cursor += ROW_H + 3;
-
-        cursor = drawWho(graphics, font, centre, cursor, name, held, accent, opacity);
-        cursor = drawRank(graphics, font, x, centre, cursor, held, opacity, full);
-        drawRace(graphics, font, x, centre, cursor, name, racer, accent, opacity);
+        HudCard.end(graphics);
     }
 
-    private static int drawWho(GuiGraphicsExtractor graphics, Font font, int centre, int y,
-                               String name, MojangAuth.Profile held, int accent, float opacity) {
+    private static MojangAuth.Profile shownRecord(MojangAuth.Profile held) {
+        if (held != null || OpponentCard.isLoading()) return held;
+        MojangAuth.Profile fresh = new MojangAuth.Profile();
+        fresh.rank = "unranked";
+        fresh.placed = false;
+        RankedApi.Config config = RankedApi.cachedConfig();
+        fresh.placementMatches = config != null && config.placementMatches > 0
+                ? config.placementMatches : 5;
+        return fresh;
+    }
+
+    private static final int HEAD = 16;
+
+    private static final int MOST_ROWS = 8;
+
+    private static final int ROW_GAP = 4;
+
+    private static void renderPlayers(GuiGraphicsExtractor graphics, Font font, List<Racer> racers) {
+        List<Racer> order = new ArrayList<>(racers);
+        order.sort(java.util.Comparator.comparingInt(OpponentHud::standing));
+
+        int visible = Math.min(order.size(), MOST_ROWS);
+        int viewHeight = HEAD * visible + ROW_GAP * (visible - 1);
+        int listHeight = HEAD * order.size() + ROW_GAP * (order.size() - 1);
+
+        int finished = 0;
+        for (Racer racer : racers) if (racer.status == Racer.Status.FINISHED) finished++;
+
+        float shrink = HudCard.shrink();
+        int x = UiScale.guiWidth(graphics) - HudCard.MARGIN - HudCard.WIDTH;
+        int y = HudCard.MARGIN;
+        int full = HudCard.PAD + HudCard.ICON + HudCard.GAP + viewHeight + HudCard.PAD;
+        HudCard.begin(graphics, x, y, HudCard.WIDTH,
+                HudCard.spring(full, HudCard.SHRUNK_HEIGHT, shrink), HudCard.RADIUS);
+
+        int left = x + HudCard.PAD;
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+
+        int top = y + HudCard.topPad(shrink) + (HudCard.ICON - HudCard.ROW * 2) / 2;
+        graphics.text(font, HudCard.bold(Component.translatable("vivet.hud.players")), left,
+                HudCard.textY(top), Theme.TEXT);
+        graphics.text(font, Component.translatable("vivet.hud.players.finished", finished,
+                racers.size()), left, HudCard.textY(top + HudCard.ROW),
+                finished > 0 ? Theme.SUCCESS : Theme.TEXT_MUTED);
+
+        int viewTop = y + HudCard.topPad(shrink) + HudCard.ICON + HudCard.GAP;
+
+        int scrolled = Marquee.offsetFor(listHeight - viewHeight);
+        Clip.on(graphics, left, viewTop, right, viewTop + viewHeight);
+        int cursor = viewTop - scrolled;
+        for (Racer racer : order) {
+            if (cursor + HEAD > viewTop && cursor < viewTop + viewHeight) {
+                drawPlayerRow(graphics, font, left, right, cursor, racer);
+            }
+            cursor += HEAD + ROW_GAP;
+        }
+        Clip.off(graphics);
+        HudCard.end(graphics);
+    }
+
+    private static int standing(Racer racer) {
+        if (racer.status == Racer.Status.FINISHED) {
+            return racer.centis > 0 ? racer.centis : Time.toCentis(racer.seconds);
+        }
+        return racer.status == Racer.Status.RACING ? Integer.MAX_VALUE - 1 : Integer.MAX_VALUE;
+    }
+
+    private static void drawPlayerRow(GuiGraphicsExtractor graphics, Font font, int left, int right,
+                                      int top, Racer racer) {
+        boolean you = Session.isLocalName(racer.name);
+        String uuid = Session.accountIdOf(racer.name);
+        if (PlayerHead.canDraw(uuid)) {
+            PlayerHead.draw(graphics, racer.name, uuid, left, top, HEAD);
+        } else {
+            Theme.roundedRect(graphics, left, top, HEAD, HEAD, Theme.PANEL_RAISED);
+        }
+
+        String said;
+        int color;
+        if (racer.status == Racer.Status.FINISHED) {
+            said = Time.formatPrecise(racer.centis > 0 ? racer.centis : Time.toCentis(racer.seconds));
+            color = Theme.SUCCESS;
+        } else if (racer.isDone()) {
+            said = racer.statusText();
+            color = Theme.DANGER;
+        } else {
+            said = racer.milestones.isEmpty() ? ""
+                    : HudCard.sentence(racer.milestones.get(racer.milestones.size() - 1));
+            color = Theme.TEXT_MUTED;
+        }
+
+        int textY = Theme.textTop(top, HEAD);
+        int nameX = left + HEAD + 6;
+        int saidRoom = Math.min(font.width(said), (right - nameX) / 2);
+        if (saidRoom > 0) Marquee.drawLeft(graphics, font, said, right - saidRoom, textY, saidRoom, color);
+        NameLabel.drawTaggedScrolling(graphics, font, NameLabel.of(racer.name), racer.name, nameX,
+                textY, right - nameX - saidRoom - (saidRoom > 0 ? 8 : 0),
+                you ? Theme.TEXT : racer.isDone() && racer.status != Racer.Status.FINISHED
+                        ? Theme.TEXT_FAINT : Theme.TEXT_MUTED);
+    }
+
+    private static int drawWho(GuiGraphicsExtractor graphics, Font font, int x, int y, String name,
+                               MojangAuth.Profile held) {
+        int left = x + HudCard.PAD;
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+
         String uuid = accountIdOf(name, held);
-
         if (uuid != null) {
-            int box = PlayerHead.framedSize(FACE);
-            PlayerHead.drawFramed(graphics, name, uuid, centre - box / 2, y, FACE,
-                    Theme.fade(accent, opacity));
-            y += box + 5;
-        }
-
-        NameLabel label = NameLabel.of(name);
-        if (label != null) {
-            graphics.centeredText(font, label.animatedTag(name), centre, y,
-                    Theme.fade(Theme.TEXT, opacity));
-            y += ROW_H;
-        }
-
-        int room = WIDTH - PADDING * 2;
-        if (font.width(name) <= room) {
-            NameLabel.drawCentred(graphics, font, label, name, centre, y,
-                    Theme.fade(Theme.TEXT, opacity));
+            PlayerHead.draw(graphics, name, uuid, left, y, HudCard.ICON);
         } else {
-            Marquee.drawCentred(graphics, font, name, centre, y, room,
-                    Theme.fade(label == null ? Theme.TEXT : label.nameColor(name), opacity));
+            Theme.roundedRect(graphics, left, y, HudCard.ICON, HudCard.ICON, Theme.PANEL_RAISED);
         }
 
-        return y + ROW_H + 4;
+        int emblemLeft = right;
+        if (held != null) {
+            emblemLeft = right - EMBLEM;
+            int top = y + (HudCard.ICON - EMBLEM) / 2;
+            Wardrobe.Item worn = Session.isRanked() || held.emblem == null || held.emblem.isEmpty()
+                    ? null : Wardrobe.item(held.emblem);
+            if (worn != null) {
+                Cosmetics.ready(worn);
+                Cosmetics.draw(graphics, font, worn, emblemLeft, top, EMBLEM, EMBLEM,
+                        System.currentTimeMillis(), true, false, Ranks.displayRank(held));
+            } else {
+                RankEmblem.drawCompact(graphics, emblemLeft + EMBLEM / 2, top + EMBLEM / 2,
+                        Ranks.displayRank(held), held.placed);
+            }
+        }
+
+        int textX = left + HudCard.ICON + 10;
+        int room = emblemLeft - 8 - textX;
+        int top = y + (HudCard.ICON - HudCard.ROW * 2) / 2;
+
+        NameLabel.drawTaggedScrolling(graphics, font, NameLabel.of(name), name, textX,
+                HudCard.textY(top), room, Theme.TEXT);
+
+        Line standing = standingLine(held);
+        Marquee.drawLeft(graphics, font, standing.text(), textX,
+                HudCard.textY(top + HudCard.ROW), room, standing.color());
+
+        return y + HudCard.ICON;
     }
 
-    private static int drawRank(GuiGraphicsExtractor graphics, Font font, int x, int centre, int y,
-                                MojangAuth.Profile held, float opacity, boolean full) {
-        Theme.divider(graphics, x + PADDING, y, WIDTH - PADDING * 2);
-        y += 7;
+    private record Line(String text, String right, int color, boolean strong) {
+        Line(String text, int color) {
+            this(text, "", color, false);
+        }
+    }
 
+    private static Line standingLine(MojangAuth.Profile held) {
         if (held == null) {
-            graphics.centeredText(font,
-                    Component.translatable(OpponentCard.isLoading()
-                            ? "vivet.hud.looking_up" : "vivet.hud.no_record"),
-                    centre, y, Theme.fade(Theme.TEXT_FAINT, opacity));
-            return y + ROW_H + 5;
+            return new Line(Component.translatable(OpponentCard.isLoading()
+                    ? "vivet.hud.looking_up" : "vivet.hud.no_record").getString(), Theme.TEXT_FAINT);
         }
 
-        com.vivet.speedrun.p2p.Wardrobe.Item worn = Session.isRanked()
-                || held.emblem == null || held.emblem.isEmpty()
-                ? null : com.vivet.speedrun.p2p.Wardrobe.item(held.emblem);
-
-        if (worn != null) {
-            int box = full ? EMBLEM_H : COMPACT_H - 4;
-            int top = full ? y : y + 2;
-            com.vivet.speedrun.client.ui.Cosmetics.ready(worn);
-            com.vivet.speedrun.client.ui.Cosmetics.draw(graphics, font, worn, centre - box / 2, top,
-                    box, box, System.currentTimeMillis(), true, false, Ranks.displayRank(held));
-            y += (full ? EMBLEM_H : COMPACT_H) + 2;
-        } else if (full) {
-            RankEmblem.draw(graphics, centre, y + EMBLEM_H / 2, Ranks.displayRank(held), held.placed);
-            y += EMBLEM_H + 2;
-        } else {
-            RankEmblem.drawCompact(graphics, centre, y + 14, Ranks.displayRank(held), held.placed);
-            y += COMPACT_H + 2;
+        if (!held.placed) {
+            return new Line(Component.translatable("vivet.hud.unranked").getString(), Theme.TEXT_MUTED);
         }
-
-        for (RecordLine line : recordLines(held)) {
-            graphics.centeredText(font, Component.literal(line.text()), centre, y,
-                    Theme.fade(line.color(), opacity));
-            y += ROW_H;
-        }
-
-        return y + 4;
+        String rank = Ranks.displayRank(held);
+        return new Line(Ranks.nameOf(rank), HudCard.readable(Ranks.colorOf(rank)));
     }
 
-    private record RecordLine(String text, int color) {
-    }
+    private static int drawStats(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                                 MojangAuth.Profile held) {
+        int top = y + HudCard.GAP;
+        int left = x + HudCard.PAD;
+        int cell = HudCard.inner() / 3;
 
-    private static List<RecordLine> recordLines(MojangAuth.Profile held) {
-        List<RecordLine> lines = new ArrayList<>();
-
-        lines.add(new RecordLine(
+        String[][] cells = {
                 held.placed
-                        ? Ranks.nameOf(Ranks.displayRank(held))
-                        : "Placements " + held.placementGames + "/" + held.placementMatches,
-                Ranks.colorOf(Ranks.displayRank(held))));
+                        ? new String[]{Component.translatable("vivet.hud.stat.elo").getString(),
+                                held.rating == null ? "?" : String.valueOf(held.rating)}
+                        : new String[]{Component.translatable("vivet.hud.stat.placements").getString(),
+                                held.placementGames + "/" + held.placementMatches},
+                {Component.translatable("vivet.hud.stat.wins").getString(), String.valueOf(held.wins)},
+                {Component.translatable("vivet.hud.stat.losses").getString(), String.valueOf(held.losses)},
+        };
 
-        if (held.rating != null) {
-            String points = held.rating + " pts";
-            if (held.peak != null && held.peak > held.rating) points += "   Peak " + held.peak;
-            lines.add(new RecordLine(points, Theme.TEXT));
+        Component middle = Component.literal(cells[1][1]);
+        int middleWidth = Math.max(font.width(cells[1][0]),
+                BigText.width(font, middle, BigText.fit(font, middle, cell - 6, STAT_SCALE)));
+        int side = (HudCard.inner() - middleWidth) / 2 - 8;
+        for (int i = 0; i < cells.length; i++) {
+            int room = i == 1 ? cell - 6 : side;
+            Component number = Component.literal(cells[i][1]);
+            int scale = BigText.fit(font, number, room, STAT_SCALE);
+            int width = Math.max(Math.min(font.width(cells[i][0]), room),
+                    BigText.width(font, number, scale));
+            int cx = i == 0 ? left
+                    : i == 1 ? left + (HudCard.inner() - width) / 2
+                    : left + HudCard.inner() - width;
+            Marquee.drawLeft(graphics, font, cells[i][0], cx, HudCard.textY(top), room,
+                    Theme.TEXT_MUTED);
+            BigText.draw(graphics, font, number, cx, top + HudCard.ROW + 2, Theme.TEXT, scale, 0);
         }
+        int cursor = top + HudCard.ROW + 2 + BigText.height(STAT_SCALE);
 
-        lines.add(new RecordLine(
-                held.wins + "W   " + held.losses + "L   " + held.draws + "D", Theme.TEXT_MUTED));
-
-        if (held.streak != 0) {
-            lines.add(new RecordLine(
-                    held.streak > 0
-                            ? held.streak + " win streak"
-                            : (-held.streak) + " losses in a row",
-                    held.streak > 0 ? Theme.WARNING : Theme.TEXT_FAINT));
+        Line streak = streakLine(held);
+        if (streak != null) {
+            cursor += 6;
+            graphics.text(font, HudCard.bold(streak.text()), left, HudCard.textY(cursor),
+                    streak.color());
+            cursor += HudCard.ROW;
         }
+        return cursor;
+    }
 
-        if (held.abandonStreak > 0) {
-            lines.add(new RecordLine("Leaves matches", Theme.DANGER));
+    private static int statsHeight(MojangAuth.Profile held) {
+        if (held == null) return 0;
+        int height = HudCard.GAP + HudCard.ROW + 2 + BigText.height(STAT_SCALE);
+        if (streakLine(held) != null) height += 6 + HudCard.ROW;
+        return height;
+    }
+
+    private static Line streakLine(MojangAuth.Profile held) {
+        if (held.abandonStreak >= 2) {
+            return new Line(Component.translatable("vivet.hud.leaves").getString(), Theme.DANGER);
+        }
+        if (held.streak > 0) {
+            return new Line(Component.translatable("vivet.hud.streak.win", held.streak).getString(),
+                    Theme.WARNING);
+        }
+        if (held.streak < 0) {
+            return new Line(Component.translatable("vivet.hud.streak.loss", -held.streak).getString(),
+                    Theme.TEXT_FAINT);
+        }
+        return null;
+    }
+
+    private static Line statusLine(String name, Racer racer) {
+        if (racer == null) return null;
+        int awaySeconds = Session.awaySecondsLeft();
+        if (name.equals(Session.awayName()) && awaySeconds >= 0) {
+            return new Line(Component.translatable("vivet.hud.giving_up_in",
+                    Time.format(awaySeconds)).getString(), "", Theme.WARNING, true);
+        }
+        if (racer.status == Racer.Status.FINISHED) {
+            return new Line(Component.translatable("vivet.hud.finished").getString(),
+                    Time.formatPrecise(racer.centis > 0 ? racer.centis : Time.toCentis(racer.seconds)),
+                    Theme.SUCCESS, true);
+        }
+        if (racer.isDone()) return new Line(racer.statusText(), "", Theme.DANGER, true);
+        return null;
+    }
+
+    private static int drawStatus(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                                  Line status) {
+        if (status == null) return y;
+        int top = y + HudCard.GAP;
+        int textY = HudCard.textY(top);
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+        int rightWidth = font.width(status.right());
+        if (rightWidth > 0) {
+            graphics.text(font, HudCard.bold(status.right()), right - font.width(HudCard.bold(status.right())),
+                    textY, status.color());
+        }
+        Marquee.drawLeft(graphics, font, HudCard.bold(status.text()), x + HudCard.PAD, textY,
+                HudCard.inner() - rightWidth - 10, status.color());
+        return top + HudCard.ROW;
+    }
+
+    private static int statusHeight(Line status) {
+        return status == null ? 0 : HudCard.GAP + HudCard.ROW;
+    }
+
+    private static List<Line> runLines(String name, Racer racer) {
+        List<Line> lines = new ArrayList<>();
+        if (racer == null) return lines;
+
+        int shown = 0;
+        for (int i = racer.milestones.size() - 1; i >= 0 && shown < FEED; i--, shown++) {
+            int at = i < racer.milestoneCentis.size() ? racer.milestoneCentis.get(i) : -1;
+            lines.add(new Line(HudCard.sentence(racer.milestones.get(i)),
+                    at >= 0 ? Time.format(Time.toSeconds(at)) : "",
+                    shown == 0 ? Theme.TEXT : Theme.TEXT_MUTED, false));
         }
         return lines;
     }
 
-    private static void drawRace(GuiGraphicsExtractor graphics, Font font, int x, int centre,
-                                 int y, String name, Racer racer, int accent, float opacity) {
-        if (racer == null) return;
+    private static void drawRun(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                                List<Line> lines) {
+        if (lines.isEmpty()) return;
+        int left = x + HudCard.PAD;
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+        int cursor = HudCard.heading(graphics, font, Component.translatable("vivet.hud.progress"),
+                left, y + HudCard.GAP);
 
-        Theme.divider(graphics, x + PADDING, y, WIDTH - PADDING * 2);
-        y += 7;
-
-        int awaySeconds = Session.awaySecondsLeft();
-        if (name.equals(Session.awayName()) && awaySeconds >= 0) {
-            graphics.centeredText(font, Component.literal("DISCONNECTED"), centre, y,
-                    Theme.fade(Theme.DANGER, opacity));
-            graphics.centeredText(font,
-                    Component.literal("Forfeits in " + Time.format(awaySeconds)),
-                    centre, y + ROW_H, Theme.fade(Theme.WARNING, opacity));
-            return;
-        }
-
-        boolean finished = racer.status == Racer.Status.FINISHED;
-        boolean done = racer.isDone();
-
-        String clock = done && !finished
-                ? racer.statusText()
-                : Time.formatPrecise(finished
-                        ? (racer.centis > 0 ? racer.centis : Time.toCentis(racer.seconds))
-                        : racer.projectedCentis());
-
-        int color = finished ? Theme.SUCCESS : done ? Theme.TEXT_FAINT : accent;
-
-        var pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(centre - font.width(clock) * CLOCK_SCALE / 2.0F, y);
-        pose.scale(CLOCK_SCALE, CLOCK_SCALE);
-        graphics.text(font, Component.literal(clock), 0, 0, Theme.fade(color, opacity));
-        pose.popMatrix();
-        y += CLOCK_H + 2;
-
-        graphics.centeredText(font,
-                Component.literal(finished ? "finished" : done ? "out" : "elapsed"),
-                centre, y, Theme.fade(Theme.TEXT_FAINT, opacity));
-        y += ROW_H;
-
-        if (!racer.milestones.isEmpty()) {
-            Marquee.drawCentred(graphics, font,
-                    racer.milestones.get(racer.milestones.size() - 1),
-                    centre, y, WIDTH - PADDING * 2, Theme.fade(Theme.TEXT_FAINT, opacity));
+        for (Line line : lines) {
+            int textY = HudCard.textY(cursor);
+            int rightWidth = font.width(line.right());
+            if (rightWidth > 0) {
+                graphics.text(font, Component.literal(line.right()), right - rightWidth, textY,
+                        line.strong() ? line.color() : Theme.TEXT_FAINT);
+            }
+            Component text = line.strong() ? HudCard.bold(line.text())
+                    : Component.literal(line.text());
+            Marquee.drawLeft(graphics, font, text, left, textY,
+                    HudCard.inner() - rightWidth - (rightWidth > 0 ? 8 : 0), line.color());
+            cursor += HudCard.ROW;
         }
     }
 
-    private static int measureHeight(Font font, String name, MojangAuth.Profile held, Racer racer,
-                                     boolean full) {
-        int height = PADDING * 2 + ROW_H + 3;
+    private static int runHeight(List<Line> lines) {
+        return lines.isEmpty() ? 0 : HudCard.GAP + HudCard.ROW + 4 + HudCard.ROW * lines.size();
+    }
 
-        if (accountIdOf(name, held) != null) height += PlayerHead.framedSize(FACE) + 5;
-        if (NameLabel.of(name) != null) height += ROW_H;
-        height += ROW_H + 4;
-
-        if (held == null) {
-            height += 7 + ROW_H + 5;
-        } else {
-            height += 7 + (full ? EMBLEM_H : COMPACT_H) + 2 + recordLines(held).size() * ROW_H + 4;
-        }
-
-        if (racer != null) {
-            int awaySeconds = Session.awaySecondsLeft();
-            if (name.equals(Session.awayName()) && awaySeconds >= 0) {
-                height += 7 + ROW_H * 2;
-            } else {
-                height += 7 + CLOCK_H + 2 + ROW_H;
-                if (!racer.milestones.isEmpty()) height += ROW_H;
-            }
-        }
-        return height;
+    private static int measureHeight(MojangAuth.Profile held, Line status, List<Line> run) {
+        return HudCard.PAD + HudCard.ICON + statusHeight(status) + statsHeight(held) + runHeight(run)
+                + HudCard.PAD;
     }
 
     private static String accountIdOf(String name, MojangAuth.Profile held) {
@@ -271,15 +392,6 @@ public final class OpponentHud {
             if (!Session.isLocalName(racer.name)) return racer.name;
         }
         return "";
-    }
-
-    private static boolean fits(GuiGraphicsExtractor graphics, String name,
-                                MojangAuth.Profile held, Racer racer) {
-        if (UiScale.guiWidth(graphics) < WIDTH + ROOM_FOR_RUN_CARD) return false;
-
-        Font font = net.minecraft.client.Minecraft.getInstance().font;
-        return measureHeight(font, name, held, racer, true)
-                <= UiScale.guiHeight(graphics) * MAX_HEIGHT_SHARE;
     }
 
     private static Racer racerNamed(String name) {

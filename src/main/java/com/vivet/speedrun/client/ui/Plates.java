@@ -1,7 +1,7 @@
 package com.vivet.speedrun.client.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.nio.ByteBuffer;
@@ -65,7 +65,7 @@ final class Plates {
         if (key != null) {
             Identifier id = BadgeTexture.present(key + "_" + dw + "x" + dh, SCRATCH, dw, dh, stamp);
             if (id != null) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, id, left, top, 0F, 0F, dw, dh,
+                graphics.blit(GuiPipeline.TEXTURED, id, left, top, 0F, 0F, dw, dh,
                         dw, dh, tint);
                 return;
             }

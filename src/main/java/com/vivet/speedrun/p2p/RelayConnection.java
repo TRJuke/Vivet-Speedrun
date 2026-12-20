@@ -113,6 +113,8 @@ public final class RelayConnection {
 
         public Boolean conceded;
 
+        public Boolean tie;
+
         public String matchId;
 
         public Hosted hosted;
@@ -364,7 +366,7 @@ public final class RelayConnection {
     public static URI matchmakeUri(String relayUrl, int protocol, String token) {
         return URI.create(websocketBase(relayUrl) + "/matchmake?v=" + protocol
                 + "&h=1&mc=" + java.net.URLEncoder.encode(
-                        net.minecraft.SharedConstants.getCurrentVersion().name(), StandardCharsets.UTF_8)
+                        com.vivet.speedrun.GameVersion.name(), StandardCharsets.UTF_8)
                 + (token == null || token.isBlank()
                         ? ""
                         : "&t=" + java.net.URLEncoder.encode(token, StandardCharsets.UTF_8)));

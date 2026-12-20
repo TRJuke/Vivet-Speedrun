@@ -202,9 +202,11 @@ public class SessionMessage {
 
     public Boolean conceded;
 
+    public Boolean tie;
+
     public static SessionMessage fromVerdict(String winner, Integer seconds, String reason,
                                              Boolean walkover, Boolean voided, Boolean conceded,
-                                             String matchId) {
+                                             Boolean tie, String matchId) {
         SessionMessage end = new SessionMessage(Type.END);
         end.name = winner;
         end.seconds = seconds;
@@ -212,6 +214,7 @@ public class SessionMessage {
         end.walkover = Boolean.TRUE.equals(walkover);
         end.voided = Boolean.TRUE.equals(voided);
         end.conceded = Boolean.TRUE.equals(conceded);
+        end.tie = Boolean.TRUE.equals(tie);
         end.matchId = matchId == null ? "" : matchId;
         return end;
     }

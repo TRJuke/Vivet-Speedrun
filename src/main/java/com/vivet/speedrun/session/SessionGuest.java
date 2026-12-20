@@ -42,7 +42,7 @@ public class SessionGuest {
 
     private static SessionMessage verdictOf(RelayConnection.Frame frame) {
         return SessionMessage.fromVerdict(frame.winner, frame.seconds, frame.reason,
-                frame.walkover, frame.voided, frame.conceded, frame.matchId);
+                frame.walkover, frame.voided, frame.conceded, frame.tie, frame.matchId);
     }
 
     private final class Handler implements RelayConnection.Listener {

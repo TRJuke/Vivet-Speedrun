@@ -519,7 +519,7 @@ public class SettingsScreen extends VivetScreen {
         Clip.on(graphics, this.panelX + 1, this.listTop,
                 this.panelX + this.panelW - 1, this.listTop + this.listHeight);
         for (AbstractWidget row : this.rows) {
-            row.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            row.extractRenderState(graphics);
         }
         Clip.off(graphics);
 

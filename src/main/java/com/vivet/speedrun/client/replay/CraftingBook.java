@@ -11,7 +11,8 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import net.minecraft.client.gui.screens.recipebook.RecipeBookTabButton;
+import net.minecraft.client.gui.components.tabs.Tab;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.world.inventory.RecipeBookType;
 
 import java.util.ArrayList;
@@ -22,7 +23,6 @@ import net.minecraft.client.gui.screens.recipebook.RecipeButton;
 import net.minecraft.network.protocol.game.ClientboundPlaceGhostRecipePacket;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 
 public final class CraftingBook {
     private static Screen laidOut;
@@ -39,7 +39,8 @@ public final class CraftingBook {
         RecipeBookComponent<?> component = ((RecipeBookScreenAccessor) screen).vivet$book();
         if (component == null || !component.isVisible()) return Payloads.Book.SHUT;
         RecipeBookComponentAccessor book = (RecipeBookComponentAccessor) component;
-        int tab = Math.max(0, book.vivet$tabs().indexOf(book.vivet$selectedTab()));
+        TabNavigationBar bar = book.vivet$tabBar();
+        int tab = bar == null ? 0 : Math.max(0, bar.getTabs().indexOf(book.vivet$tabManager().getCurrentTab()));
         int page = book.vivet$page() == null ? 0 : ((RecipeBookPageAccessor) book.vivet$page()).vivet$currentPage();
         boolean craftable = minecraft.player.getRecipeBook().isFiltering(screen.getMenu().getRecipeBookType());
         EditBox box = book.vivet$searchBox();
@@ -52,12 +53,13 @@ public final class CraftingBook {
         if (!(minecraft.gui.screen() instanceof AbstractRecipeBookScreen<?> screen)) return -1;
         RecipeBookComponent<?> component = ((RecipeBookScreenAccessor) screen).vivet$book();
         if (component == null || !component.isVisible()) return -1;
-        if (!(((RecipeBookComponentAccessor) component).vivet$page() instanceof RecipeBookPageAccessor page)) return -1;
-        OverlayRecipeComponent overlay = page.vivet$overlay();
-        if (overlay == null || !overlay.isVisible()) return -1;
+        RecipeBookComponentAccessor parts = (RecipeBookComponentAccessor) component;
+        if (!(parts.vivet$page() instanceof RecipeBookPageAccessor page)) return -1;
+        OverlayRecipeComponent overlay = parts.vivet$overlay();
+        if (overlay == null || !overlay.isVisible() || overlay.getOpener() == null) return -1;
         List<RecipeButton> buttons = page.vivet$buttons();
         for (int i = 0; i < buttons.size(); i++) {
-            if (buttons.get(i).visible && buttons.get(i).getCollection() == overlay.getRecipeCollection()) return i;
+            if (buttons.get(i).isVisible() && buttons.get(i).getCollection() == overlay.getOpener().getCollection()) return i;
         }
         return -1;
     }
@@ -107,23 +109,20 @@ public final class CraftingBook {
         if (!component.isVisible()) return;
         RecipeBookComponentAccessor parts = (RecipeBookComponentAccessor) component;
         if (!(parts.vivet$page() instanceof RecipeBookPageAccessor page)) return;
-        OverlayRecipeComponent overlay = page.vivet$overlay();
+        OverlayRecipeComponent overlay = parts.vivet$overlay();
         if (overlay == null) return;
         List<RecipeButton> buttons = page.vivet$buttons();
-        if (pick < 0 || pick >= buttons.size() || !buttons.get(pick).visible) {
-            if (overlay.isVisible()) overlay.setVisible(false);
+        if (pick < 0 || pick >= buttons.size() || !buttons.get(pick).isVisible()) {
+            component.closeOverlay();
             return;
         }
         RecipeButton button = buttons.get(pick);
-        if (overlay.isVisible() && overlay.getRecipeCollection() == button.getCollection()) return;
-        int x = parts.vivet$xOrigin();
-        int y = parts.vivet$yOrigin();
-        overlay.init(button.getCollection(), SlotDisplayContext.fromLevel(minecraft.level), page.vivet$filtering(),
-                button.getX(), button.getY(), x + BOOK_WIDTH / 2, y + 13 + BOOK_HEIGHT / 2, button.getWidth());
-    }
+        if (overlay.isVisible() && overlay.getOpener() != null
+                && overlay.getOpener().getCollection() == button.getCollection()) return;
 
-    private static final int BOOK_WIDTH = 147;
-    private static final int BOOK_HEIGHT = 166;
+        component.closeOverlay();
+        parts.vivet$openOverlay(button);
+    }
 
     static void show(Minecraft minecraft, Screen screen, Payloads.Book wanted) {
         if (!(screen instanceof AbstractRecipeBookScreen<?> followed) || minecraft.player == null) return;
@@ -147,11 +146,11 @@ public final class CraftingBook {
 
         RecipeBookComponentAccessor parts = (RecipeBookComponentAccessor) component;
         boolean changed = false;
-        List<RecipeBookTabButton> tabs = parts.vivet$tabs();
+        TabNavigationBar bar = parts.vivet$tabBar();
+        List<Tab> tabs = bar == null ? List.of() : bar.getTabs();
         if (book.tab() >= 0 && book.tab() < tabs.size()) {
-            RecipeBookTabButton tab = tabs.get(book.tab());
-            if (tab != parts.vivet$selectedTab()) {
-                parts.vivet$select(tab);
+            if (tabs.get(book.tab()) != parts.vivet$tabManager().getCurrentTab()) {
+                bar.selectTab(book.tab(), false);
                 changed = true;
             }
         }

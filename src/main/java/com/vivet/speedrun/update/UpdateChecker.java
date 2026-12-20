@@ -48,7 +48,7 @@ public final class UpdateChecker {
 
     static void readFeed(java.util.function.Consumer<ReleaseManifest> then) {
         String url = MojangAuth.httpBase(ConfigManager.get().relayUrl) + "/version?mc="
-                + java.net.URLEncoder.encode(net.minecraft.SharedConstants.getCurrentVersion().name(),
+                + java.net.URLEncoder.encode(com.vivet.speedrun.GameVersion.name(),
                         java.nio.charset.StandardCharsets.UTF_8);
 
         MojangAuth.get(url)

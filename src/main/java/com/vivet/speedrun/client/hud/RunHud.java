@@ -4,6 +4,7 @@ import com.vivet.speedrun.client.ClientState;
 import com.vivet.speedrun.client.Cues;
 import com.vivet.speedrun.client.Spectating;
 import com.vivet.speedrun.client.ui.NameLabel;
+import com.vivet.speedrun.client.ui.Clip;
 import com.vivet.speedrun.client.ui.Marquee;
 import com.vivet.speedrun.client.ui.Theme;
 import com.vivet.speedrun.client.ui.UiScale;
@@ -28,22 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class RunHud {
-    private static final int MARGIN = 6;
-
-    private static final int PADDING = 10;
-
-    private static final int ITEM_SIZE = 16;
-    private static final int ITEM_DRAWN = 24;
-
-    private static final int PANEL_WIDTH = 214;
-
-    private static final int PACE_ROW_H = 11;
-
-    private static final int STANDING_ROW_H = 13;
-
-    private static final float CLOCK_SCALE = 1.6F;
-
-    private static final int CLOCK_H = 15;
+    private static final int MARK_W = 74;
 
     private RunHud() {
     }
@@ -62,7 +48,8 @@ public final class RunHud {
 
         if (Spectating.isActive()) {
             if (Spectating.blind()) {
-                Theme.fill(graphics, 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF000000);
+                Theme.fill(graphics, 0, 0, UiScale.guiWidth(graphics), UiScale.guiHeight(graphics),
+                        0xFF000000);
             }
             if (Spectating.heard() && !f3) drawCard(graphics, minecraft.font, watchCard());
             return;
@@ -80,35 +67,170 @@ public final class RunHud {
 
         OpponentHud.render(graphics, minecraft.font);
 
-        int height = measureHeight();
-
-        int x = MARGIN;
-        int y = MARGIN;
-
-        float opacity = 1.0F;
-        int accent = ClientState.difficulty().color();
-
-        Theme.roundedRect(graphics, x, y, PANEL_WIDTH, height, Theme.fade(Theme.PANEL, opacity));
-        Theme.roundedOutline(graphics, x, y, PANEL_WIDTH, height, Theme.fade(Theme.BORDER, opacity));
-
-        int cursor = y + PADDING;
         Font font = minecraft.font;
+        boolean concealed = ItemRoll.isConcealing();
 
-        cursor = drawTarget(graphics, font, x, cursor, opacity);
-        cursor = drawClock(graphics, font, x, cursor, opacity);
-        cursor = drawCarryOn(graphics, font, x, cursor, opacity);
-        cursor = drawTier(graphics, font, x, cursor, opacity, accent);
-        cursor = drawPace(graphics, font, x, cursor, opacity);
-        cursor = drawStandings(graphics, font, x, cursor, opacity);
-        cursor = drawRivalGap(graphics, font, x, cursor, opacity);
+        List<PaceRow> pace = concealed ? List.of() : paceRows();
+        List<Racer> racers = Session.racers();
+        int lead = leadingCentis();
+        String clock = HudCard.clockText(font, ClientState.elapsedCentis());
+        String mode = RunMode.current().displayName();
 
-        drawWatermark(graphics, x, cursor, opacity);
+        float shrink = HudCard.shrink();
+        PaceRow against = shrunkAgainst(pace);
+        int x = HudCard.spring(HudCard.MARGIN, SHUT_X, shrink);
+        int y = HudCard.MARGIN;
+        int kept = HudCard.SHRUNK_HEIGHT + warningsHeight(lead);
+        int shut = shrunkWidth(font, clock, against);
+        if (warningsHeight(lead) > 0) shut = Math.max(shut, HudCard.WIDTH);
+        int width = HudCard.spring(HudCard.WIDTH, shut, shrink);
+        int height = HudCard.spring(measureHeight(pace, racers, lead), kept, shrink);
+        HudCard.begin(graphics, x, y, width, height, HudCard.RADIUS);
+
+        int footerTop = y + measureHeight(pace, racers, lead) - footerHeight();
+        int keep = y + HudCard.topPad(shrink) + HudCard.ICON + warningsHeight(lead);
+        clipAboveMark(graphics, x, y, width, keep, footerTop, shrink);
+
+        int cursor = y + HudCard.topPad(shrink);
+        cursor = drawTop(graphics, font, x, cursor, concealed ? null : ClientState.target(), clock,
+                Theme.TEXT);
+        drawAgainst(graphics, font, x, y + HudCard.topPad(shrink), clock, against, shrink);
+        cursor = drawCarryOn(graphics, font, x, cursor);
+        cursor = drawRivalGap(graphics, font, x, cursor, lead);
+        cursor = drawItemRow(graphics, font, x, cursor,
+                concealed ? "???" : ClientState.targetName().getString(), concealed,
+                ClientState.difficulty());
+        cursor = drawPace(graphics, font, x, cursor, pace);
+        Clip.off(graphics);
+        drawFooter(graphics, font, x, cursor, mode);
+
+        HudCard.end(graphics);
+        drawMark(graphics, y, cursor, shrink);
     }
 
-    private static void drawWatermark(GuiGraphicsExtractor graphics, int x, int y,
-                                      float opacity) {
-        Theme.divider(graphics, x + PADDING, y, PANEL_WIDTH - PADDING * 2);
-        Wordmark.draw(graphics, x + PADDING, y + 5, opacity);
+    private static void drawFooter(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                                   String mode) {
+        int top = y + HudCard.GAP;
+
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+        int room = HudCard.inner() - MARK_W - 8;
+        Component hint = shrinkHint();
+
+        int rows = hint == null ? 1 : 2;
+        int first = top + (Wordmark.height() - HudCard.ROW * rows) / 2;
+        int width = Math.min(font.width(mode), room);
+        Marquee.drawLeft(graphics, font, mode, right - width, HudCard.textY(first), width,
+                Theme.TEXT_MUTED);
+        if (hint != null) {
+            int hintWidth = Math.min(font.width(hint), room);
+            Marquee.drawLeft(graphics, font, hint, right - hintWidth,
+                    HudCard.textY(first + HudCard.ROW), hintWidth, Theme.TEXT_FAINT);
+        }
+    }
+
+    private static void drawMark(GuiGraphicsExtractor graphics, int y, int footerTop, float shrink) {
+        int openX = HudCard.MARGIN + HudCard.PAD;
+        int shutX = HudCard.MARGIN;
+
+        Wordmark.drawShadowed(graphics, HudCard.lerp(openX, shutX, HudCard.settled(shrink)),
+                markY(y, footerTop, shrink), 1.0F);
+    }
+
+    private static int markY(int y, int footerTop, float shrink) {
+        int openY = footerTop + HudCard.GAP;
+        int shutY = y + (HudCard.SHRUNK_HEIGHT - Wordmark.height()) / 2;
+        return HudCard.lerp(openY, shutY, HudCard.settled(shrink));
+    }
+
+    private static void clipAboveMark(GuiGraphicsExtractor graphics, int x, int y, int width,
+                                      int keep, int footerTop, float shrink) {
+        int bottom = Math.max(keep, markY(y, footerTop, shrink) - 4);
+        Clip.on(graphics, x, y, x + width, bottom);
+    }
+
+    private static final int MARK_AIR = 12;
+
+    private static final int SHUT_X = HudCard.MARGIN + MARK_W + MARK_AIR;
+
+    private static final int AGAINST_AIR = 8;
+
+    private static PaceRow shrunkAgainst(List<PaceRow> pace) {
+        for (PaceRow row : pace) {
+            if (row.targetCentis() > 0 && row.label().endsWith("Record")) return row;
+        }
+        for (PaceRow row : pace) {
+            if (row.targetCentis() > 0) return row;
+        }
+        return null;
+    }
+
+    private static void drawAgainst(GuiGraphicsExtractor graphics, Font font, int x, int top,
+                                    String clock, PaceRow against, float shrink) {
+        if (against == null) return;
+        float shown = (HudCard.settled(shrink) - 0.6F) / 0.4F;
+        if (shown <= 0.05F) return;
+        int alpha = Math.round(Math.min(1.0F, shown) * 255.0F);
+        int textX = x + HudCard.PAD + HudCard.ICON + CLOCK_AIR + HudCard.clockWidth(font, clock)
+                + AGAINST_AIR;
+
+        int clockFoot = top + (HudCard.ICON - 7 * HudCard.CLOCK_SCALE) / 2 + 7 * HudCard.CLOCK_SCALE;
+        graphics.text(font, Component.literal(against.note()), textX, clockFoot - 7,
+                (alpha << 24) | (against.color() & 0xFFFFFF));
+    }
+
+    private static Component shrinkHint() {
+        var key = com.vivet.speedrun.client.VivetSpeedrunClient.SHRINK_HUD;
+        if (!HudCard.open() || key.isUnbound()) return null;
+        return Component.translatable("vivet.hud.shrink_hint", key.getTranslatedKeyMessage());
+    }
+
+    private static int drawTop(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                               net.minecraft.world.item.ItemStack item, String clock, int color) {
+        int left = x + HudCard.PAD;
+        if (item != null) {
+            var pose = graphics.pose();
+            pose.pushMatrix();
+            pose.translate(left, y);
+            pose.scale(2.0F, 2.0F);
+            graphics.item(item, 0, 0);
+            pose.popMatrix();
+        } else {
+            com.vivet.speedrun.client.ui.BigText.centered(graphics, font, Component.literal("?"),
+                    left + HudCard.ICON / 2, y + (HudCard.ICON - 14) / 2, Theme.TEXT_FAINT, 2, 0);
+        }
+
+        HudCard.clock(graphics, font, clock, left + HudCard.ICON + CLOCK_AIR, y, color);
+        return y + HudCard.ICON;
+    }
+
+    private static final int CLOCK_AIR = 12;
+
+    private static int shrunkWidth(Font font, String clock, PaceRow against) {
+        int width = HudCard.PAD + HudCard.ICON + CLOCK_AIR + HudCard.clockWidth(font, clock)
+                + HudCard.PAD;
+        if (against != null) width += AGAINST_AIR + font.width(against.note());
+        return width;
+    }
+
+    private static int warningsHeight(int lead) {
+        return carryOnHeight() + rivalGapHeight(lead);
+    }
+
+    private static int drawItemRow(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                                   String name, boolean concealed,
+                                   com.vivet.speedrun.game.Difficulty band) {
+        int top = y + HudCard.GAP;
+        int textY = HudCard.textY(top);
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+
+        String level = band.displayName();
+        int levelWidth = font.width(level);
+        graphics.text(font, Component.literal(level), right - levelWidth, textY,
+                HudCard.readable(band.color()));
+
+        Marquee.drawLeft(graphics, font, HudCard.bold(name), x + HudCard.PAD, textY,
+                HudCard.inner() - levelWidth - 10, concealed ? Theme.TEXT_FAINT : Theme.TEXT);
+        return top + HudCard.ROW;
     }
 
     private static int lastBeat = -1;
@@ -177,24 +299,28 @@ public final class RunHud {
     }
 
     private static int drawPace(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                float opacity) {
-        if (ItemRoll.isConcealing()) return y;
-
-        List<PaceRow> rows = paceRows();
+                                List<PaceRow> rows) {
         if (rows.isEmpty()) return y;
+        int cursor = HudCard.heading(graphics, font, Component.translatable("vivet.hud.to_beat"),
+                x + HudCard.PAD, y + HudCard.GAP);
 
-        Theme.divider(graphics, x + PADDING, y, PANEL_WIDTH - PADDING * 2);
-
-        graphics.text(font, Component.translatable("vivet.hud.to_beat"), x + PADDING, y + 5,
-                Theme.fade(Theme.TEXT_FAINT, opacity));
-
-        int cursor = y + 18;
-
-        for (PaceRow row : rows) {
-            drawPaceRow(graphics, font, x, cursor, row, opacity);
-            cursor += PACE_ROW_H;
+        for (int i = 0; i < rows.size(); i++) {
+            if (i > 0) cursor += PACE_AIR;
+            cursor = drawPaceRow(graphics, font, x, cursor, rows.get(i));
         }
-        return cursor + 3;
+        return cursor;
+    }
+
+    private static final int PACE_AIR = 6;
+
+    private static int paceHeight(List<PaceRow> rows) {
+        if (rows.isEmpty()) return 0;
+        int height = HudCard.GAP + HudCard.ROW + 4;
+        for (int i = 0; i < rows.size(); i++) {
+            if (i > 0) height += PACE_AIR;
+            height += paceRowHeight(rows.get(i));
+        }
+        return height;
     }
 
     private record PaceRow(String label, int targetCentis, String note, int color) {
@@ -204,8 +330,13 @@ public final class RunHud {
 
     private static String countdown(int centis) {
         return centis <= PRECISE_UNDER_CENTIS
-                ? Time.formatPrecise(centis)
+                ? precise(centis)
                 : Time.format(Time.toSeconds(centis));
+    }
+
+    private static String precise(int centis) {
+        if (centis >= 60 * Time.CENTIS_PER_SECOND) return Time.formatPrecise(centis);
+        return (centis / Time.CENTIS_PER_SECOND) + ".%02d".formatted(centis % Time.CENTIS_PER_SECOND);
     }
 
     private static List<PaceRow> paceRows() {
@@ -285,50 +416,60 @@ public final class RunHud {
     private static PaceRow paceRow(String label, int targetCentis, int elapsedCentis) {
         int difference = targetCentis - elapsedCentis;
 
-        if (difference < 0) return new PaceRow(label, targetCentis, "missed", Theme.DANGER);
-
-        int color = difference <= PRECISE_UNDER_CENTIS ? Theme.DANGER
-                : difference <= 30 * Time.CENTIS_PER_SECOND ? Theme.WARNING
-                : Theme.SUCCESS;
-
-        return new PaceRow(label, targetCentis, countdown(difference) + " left", color);
-    }
-
-    private static void drawPaceRow(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                    PaceRow row, float opacity) {
-        String note = row.note();
-        int noteWidth = font.width(note);
-
-        graphics.text(font, Component.literal(note),
-                x + PANEL_WIDTH - PADDING - noteWidth, y, Theme.fade(row.color(), opacity));
-
-        int used = noteWidth;
-        String value = row.targetCentis() > 0 ? Time.formatPrecise(row.targetCentis()) : "";
-        if (!value.isEmpty()) {
-            int valueWidth = font.width(value);
-            graphics.text(font, Component.literal(value),
-                    x + PANEL_WIDTH - PADDING - used - 6 - valueWidth, y,
-                    Theme.fade(Theme.TEXT_MUTED, opacity));
-            used += 6 + valueWidth;
+        if (difference < 0) {
+            return new PaceRow(label, targetCentis, "+" + precise(-difference), Theme.DANGER);
         }
 
-        Marquee.drawLeft(graphics, font, row.label(), x + PADDING, y,
-                PANEL_WIDTH - PADDING * 2 - used - 6, Theme.fade(Theme.TEXT_FAINT, opacity));
+        return new PaceRow(label, targetCentis, "-" + countdown(difference),
+                HudCard.countdownColor(difference));
+    }
+
+    private static int drawPaceRow(GuiGraphicsExtractor graphics, Font font, int x, int top,
+                                   PaceRow row) {
+        int y = HudCard.textY(top);
+        int left = x + HudCard.PAD;
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+
+        String note = row.note();
+        int noteWidth = font.width(note);
+        graphics.text(font, Component.literal(note), right - noteWidth, y, row.color());
+
+        String value = row.targetCentis() > 0 ? Time.formatPrecise(row.targetCentis()) : "";
+        int room = HudCard.inner() - noteWidth - 8;
+        int labelWidth = Math.min(font.width(row.label()), room - (value.isEmpty() ? 0
+                : font.width(value) + 6));
+        Marquee.drawLeft(graphics, font, row.label(), left, y, labelWidth, Theme.TEXT_MUTED);
+        if (!value.isEmpty()) {
+            graphics.text(font, Component.literal(value), left + labelWidth + 6, y, Theme.TEXT);
+        }
+
+        int cursor = top + HudCard.ROW;
+        if (row.targetCentis() > 0) {
+            float remaining = 1.0F - ClientState.elapsedCentis() / (float) row.targetCentis();
+            HudCard.bar(graphics, x + HudCard.PAD, cursor + 2, HudCard.inner(), remaining,
+                    row.color());
+            cursor += 2 + HudCard.BAR;
+        }
+        return cursor;
+    }
+
+    private static int paceRowHeight(PaceRow row) {
+        return HudCard.ROW + (row.targetCentis() > 0 ? 2 + HudCard.BAR : 0);
     }
 
     private static int drawRivalGap(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                    float opacity) {
-        int leading = leadingCentis();
+                                    int leading) {
         if (leading <= 0) return y;
+        int top = y + HudCard.GAP;
 
         int left = leading - ClientState.elapsedCentis();
         String text = left > 0
                 ? countdown(left) + " to lead"
                 : "Lead lost";
 
-        graphics.text(font, Component.literal(text), x + PADDING, y,
-                Theme.fade(left > PRECISE_UNDER_CENTIS ? Theme.WARNING : Theme.DANGER, opacity));
-        return y + 11;
+        graphics.text(font, HudCard.bold(text), x + HudCard.PAD, HudCard.textY(top),
+                left > PRECISE_UNDER_CENTIS ? Theme.WARNING : Theme.DANGER);
+        return top + HudCard.ROW;
     }
 
     private static int leadingCentis() {
@@ -394,65 +535,7 @@ public final class RunHud {
         graphics.centeredText(font, hint, x + width / 2, y + 18, Theme.TEXT_FAINT);
     }
 
-    private static int drawTarget(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                  float opacity) {
-        boolean concealed = ItemRoll.isConcealing();
-
-        int tile = ITEM_DRAWN + 6;
-        Theme.roundedRect(graphics, x + PADDING, y, tile, tile,
-                Theme.fade(Theme.PANEL_SUNKEN, opacity));
-        Theme.roundedOutline(graphics, x + PADDING, y, tile, tile,
-                Theme.fade(Theme.BORDER, opacity));
-
-        if (!concealed) {
-            float scale = ITEM_DRAWN / (float) ITEM_SIZE;
-            var pose = graphics.pose();
-            pose.pushMatrix();
-            pose.translate(x + PADDING + 3, y + 3);
-            pose.scale(scale, scale);
-            graphics.item(ClientState.target(), 0, 0);
-            pose.popMatrix();
-        } else {
-            graphics.centeredText(font, Component.literal("?"),
-                    x + PADDING + tile / 2, y + tile / 2 - 4,
-                    Theme.fade(Theme.TEXT_FAINT, opacity));
-        }
-
-        int textX = x + PADDING + tile + 8;
-        int room = x + PANEL_WIDTH - PADDING - textX;
-
-        int nameY = y + (tile - font.lineHeight) / 2;
-
-        Marquee.drawLeft(graphics, font,
-                concealed ? "???" : ClientState.targetName().getString(),
-                textX, nameY, room,
-                Theme.fade(concealed ? Theme.TEXT_FAINT : Theme.TEXT, opacity));
-
-        return y + tile + 7;
-    }
-
-    private static int drawClock(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                 float opacity) {
-        int color = Theme.TEXT;
-        String clock = Time.formatPrecise(ClientState.elapsedCentis());
-
-        var pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(x + PADDING, y);
-        pose.scale(CLOCK_SCALE, CLOCK_SCALE);
-        graphics.text(font, Component.literal(clock), 0, 0, Theme.fade(color, opacity));
-        pose.popMatrix();
-
-        int clockWidth = Math.round(font.width(clock) * CLOCK_SCALE);
-        graphics.text(font, Component.literal("elapsed"),
-                x + PADDING + clockWidth + 6, y + CLOCK_H - font.lineHeight,
-                Theme.fade(Theme.TEXT_FAINT, opacity));
-
-        return y + CLOCK_H + 3;
-    }
-
-    private static int drawCarryOn(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                   float opacity) {
+    private static int drawCarryOn(GuiGraphicsExtractor graphics, Font font, int x, int y) {
         if (!Session.isCarryingOn()) return y;
 
         float share = Session.carryOnShare();
@@ -463,40 +546,29 @@ public final class RunHud {
                 : percent <= 25 ? Theme.WARNING
                 : Theme.SUCCESS;
 
-        int inner = PANEL_WIDTH - PADDING * 2;
-
-        int cursor = y - CARRY_ON_LIFT;
-        graphics.text(font, Component.translatable("vivet.hud.alone"), x + PADDING, cursor,
-                Theme.fade(Theme.TEXT_FAINT, opacity));
-        cursor += font.lineHeight + 1;
+        int left = x + HudCard.PAD;
+        int right = x + HudCard.WIDTH - HudCard.PAD;
+        int cursor = HudCard.heading(graphics, font, Component.translatable("vivet.hud.alone"),
+                left, y + HudCard.GAP);
 
         long millis = Session.carryOnMillisLeft();
-        String left = Time.format((int) ((millis + 999L) / 1000L));
-        graphics.text(font, Component.translatable("vivet.hud.alone.left", left),
-                x + PADDING, cursor, Theme.fade(Theme.TEXT, opacity));
+        String time = Time.format((int) ((millis + 999L) / 1000L));
+        graphics.text(font, Component.translatable("vivet.hud.alone.left", time), left,
+                HudCard.textY(cursor), Theme.TEXT_MUTED);
 
         Component worth = out
                 ? Component.translatable("vivet.hud.alone.none")
                 : Component.translatable("vivet.hud.alone.share", percent);
-        int worthWidth = font.width(worth.getString());
+        graphics.text(font, worth, right - font.width(worth), HudCard.textY(cursor), color);
+        cursor += HudCard.ROW + 2;
 
-        if (font.width(left) + 12 <= inner - worthWidth) {
-            graphics.text(font, worth, x + PADDING + inner - worthWidth, cursor,
-                    Theme.fade(color, opacity));
-        }
-        cursor += font.lineHeight + 3;
-
-        Theme.progressBar(graphics, x + PADDING, cursor, inner, 4, share,
-                Theme.fade(color, opacity));
-
-        return cursor + 4 + 6;
+        HudCard.bar(graphics, left, cursor, HudCard.inner(), share, color);
+        return cursor + HudCard.BAR;
     }
 
-    private static final int CARRY_ON_LIFT = 3;
-
-    private static int carryOnHeight(Font font) {
-        if (!Session.isCarryingOn()) return 0;
-        return font.lineHeight * 2 + 1 + 3 + 4 + 6 - CARRY_ON_LIFT;
+    private static int carryOnHeight() {
+        return Session.isCarryingOn()
+                ? HudCard.GAP + HudCard.ROW + 4 + HudCard.ROW + 2 + HudCard.BAR : 0;
     }
 
     private static int carryOnStage;
@@ -519,67 +591,12 @@ public final class RunHud {
         }
     }
 
-    private static int drawTier(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                float opacity, int accent) {
-        String label = ClientState.difficulty().displayName();
-        int width = font.width(label) + 14;
-
-        Theme.badge(graphics, x + PADDING, y, width, 13, Theme.fade(accent, opacity));
-        graphics.text(font, Component.literal(label), x + PADDING + 7, y + 3,
-                Theme.fade(accent, opacity));
-
-        String mode = RunMode.current().displayName();
-        graphics.text(font, Component.literal(mode),
-                x + PANEL_WIDTH - PADDING - font.width(mode), y + 3,
-                Theme.fade(Theme.TEXT_FAINT, opacity));
-
-        return y + 18;
+    private static int rivalGapHeight(int lead) {
+        return lead > 0 ? HudCard.GAP + HudCard.ROW : 0;
     }
 
-    private static int drawStandings(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                     float opacity) {
-        List<Racer> racers = Session.racers();
-        if (racers.size() < 2) return y;
-
-        Theme.divider(graphics, x + PADDING, y, PANEL_WIDTH - PADDING * 2);
-        int cursor = y + 6;
-
-        for (Racer racer : racers) {
-            int color = switch (racer.status) {
-                case FINISHED -> Theme.SUCCESS;
-                case OUT, DISCONNECTED -> Theme.TEXT_FAINT;
-                case RACING -> Theme.TEXT_MUTED;
-            };
-
-            String right = racer.status == Racer.Status.FINISHED
-                    ? Time.formatPrecise(racer.centis > 0
-                            ? racer.centis : Time.toCentis(racer.seconds))
-                    : racer.status == Racer.Status.RACING && !Session.isLocalName(racer.name)
-                            && racer.liveAt != 0L
-                                    ? Time.formatPrecise(racer.projectedCentis())
-                                    : racer.statusText();
-            int rightWidth = font.width(right);
-
-            NameLabel wearing = NameLabel.of(racer.name);
-
-            int tagWidth = NameLabel.tagWidthOf(font, wearing, racer.name);
-            int room = PANEL_WIDTH - PADDING * 2 - rightWidth - 8 - tagWidth;
-
-            if (font.width(racer.name) <= room) {
-                NameLabel.drawTaggedLeft(graphics, font, wearing, racer.name, x + PADDING, cursor,
-                        Theme.fade(color, opacity));
-            } else {
-                if (wearing != null) wearing.drawTag(graphics, font, x + PADDING, cursor, racer.name);
-                Marquee.drawLeft(graphics, font, racer.name, x + PADDING + tagWidth, cursor, room,
-                        Theme.fade(wearing == null ? color : wearing.nameColor(racer.name), opacity));
-            }
-
-            graphics.text(font, Component.literal(right),
-                    x + PANEL_WIDTH - PADDING - rightWidth, cursor, Theme.fade(color, opacity));
-
-            cursor += STANDING_ROW_H;
-        }
-        return cursor;
+    private static int footerHeight() {
+        return HudCard.GAP + Wordmark.height() + HudCard.PAD;
     }
 
     private record WatchCard(String racer, net.minecraft.world.item.ItemStack target, String targetName,
@@ -656,105 +673,55 @@ public final class RunHud {
 
     private static void drawCard(GuiGraphicsExtractor graphics, Font font, WatchCard card) {
         String racer = card.racer();
-        boolean away = card.away();
         List<Component> under = card.under();
+        String clock = HudCard.clockText(font, card.centis());
 
-        int height = PADDING * 2 + ITEM_DRAWN + 6 + 7 + CLOCK_H + 3 + 18 + 6 + STANDING_ROW_H
-                + under.size() * 11 + 5 + Wordmark.height();
+        int full = HudCard.PAD + HudCard.ICON + HudCard.GAP + HudCard.ROW
+                + HudCard.GAP + HudCard.ROW * (1 + under.size()) + footerHeight();
+        float shrink = HudCard.shrink();
+        int x = HudCard.spring(HudCard.MARGIN, SHUT_X, shrink);
+        int y = HudCard.MARGIN;
+        HudCard.begin(graphics, x, y,
+                HudCard.spring(HudCard.WIDTH, shrunkWidth(font, clock, null), shrink),
+                HudCard.spring(full, HudCard.SHRUNK_HEIGHT, shrink),
+                HudCard.RADIUS);
 
-        int x = MARGIN;
-        int y = MARGIN;
-        float opacity = 1.0F;
-        int accent = card.band().color();
+        clipAboveMark(graphics, x, y, HudCard.spring(HudCard.WIDTH, shrunkWidth(font, clock, null),
+                shrink), y + HudCard.topPad(shrink) + HudCard.ICON, y + full - footerHeight(), shrink);
 
-        Theme.roundedRect(graphics, x, y, PANEL_WIDTH, height, Theme.fade(Theme.PANEL, opacity));
-        Theme.roundedOutline(graphics, x, y, PANEL_WIDTH, height, Theme.fade(Theme.BORDER, opacity));
+        int cursor = y + HudCard.topPad(shrink);
+        cursor = drawTop(graphics, font, x, cursor, card.target(), clock,
+                card.away() ? Theme.WARNING : Theme.TEXT);
+        cursor = drawItemRow(graphics, font, x, cursor, card.targetName(), false, card.band());
+        cursor += HudCard.GAP;
 
-        int cursor = y + PADDING;
-
-        int tile = ITEM_DRAWN + 6;
-        Theme.roundedRect(graphics, x + PADDING, cursor, tile, tile, Theme.fade(Theme.PANEL_SUNKEN, opacity));
-        Theme.roundedOutline(graphics, x + PADDING, cursor, tile, tile, Theme.fade(Theme.BORDER, opacity));
-        float scale = ITEM_DRAWN / (float) ITEM_SIZE;
-        var pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(x + PADDING + 3, cursor + 3);
-        pose.scale(scale, scale);
-        graphics.item(card.target(), 0, 0);
-        pose.popMatrix();
-
-        int textX = x + PADDING + tile + 8;
-        Marquee.drawLeft(graphics, font, card.targetName(), textX,
-                cursor + (tile - font.lineHeight) / 2, x + PANEL_WIDTH - PADDING - textX,
-                Theme.fade(Theme.TEXT, opacity));
-        cursor += tile + 7;
-
-        String clock = Time.formatPrecise(card.centis());
-        pose.pushMatrix();
-        pose.translate(x + PADDING, cursor);
-        pose.scale(CLOCK_SCALE, CLOCK_SCALE);
-        graphics.text(font, Component.literal(clock), 0, 0, Theme.fade(Theme.TEXT, opacity));
-        pose.popMatrix();
-        int clockWidth = Math.round(font.width(clock) * CLOCK_SCALE);
-        graphics.text(font, Component.translatable(away ? "vivet.watch.away" : "vivet.watch.elapsed"),
-                x + PADDING + clockWidth + 6, cursor + CLOCK_H - font.lineHeight,
-                Theme.fade(away ? Theme.WARNING : Theme.TEXT_FAINT, opacity));
-        cursor += CLOCK_H + 3;
-
-        String band = card.band().displayName();
-        int badge = font.width(band) + 14;
-        Theme.badge(graphics, x + PADDING, cursor, badge, 13, Theme.fade(accent, opacity));
-        graphics.text(font, Component.literal(band), x + PADDING + 7, cursor + 3,
-                Theme.fade(accent, opacity));
-        String mode = card.mode();
-        graphics.text(font, Component.literal(mode), x + PANEL_WIDTH - PADDING - font.width(mode),
-                cursor + 3, Theme.fade(Theme.TEXT_FAINT, opacity));
-        cursor += 18;
-
-        Theme.divider(graphics, x + PADDING, cursor, PANEL_WIDTH - PADDING * 2);
-        cursor += 6;
+        int textY = HudCard.textY(cursor);
         Component watchingWord = Component.literal(card.watchingWord());
-        graphics.text(font, watchingWord, x + PADDING, cursor, Theme.fade(Theme.TEXT_FAINT, opacity));
-        int nameX = x + PADDING + font.width(watchingWord) + 4;
-        NameLabel wearing = NameLabel.of(racer);
-        int room = x + PANEL_WIDTH - PADDING - nameX;
-        if (font.width(racer) + NameLabel.tagWidthOf(font, wearing, racer) <= room) {
-            NameLabel.drawTaggedLeft(graphics, font, wearing, racer, nameX, cursor,
-                    Theme.fade(Theme.TEXT, opacity));
-        } else {
-            Marquee.drawLeft(graphics, font, racer, nameX, cursor, room, Theme.fade(Theme.TEXT, opacity));
-        }
-        cursor += STANDING_ROW_H;
+        graphics.text(font, watchingWord, x + HudCard.PAD, textY, Theme.TEXT_FAINT);
+        int nameX = x + HudCard.PAD + font.width(watchingWord) + 4;
+        NameLabel.drawTaggedScrolling(graphics, font, NameLabel.of(racer), racer, nameX, textY,
+                x + HudCard.WIDTH - HudCard.PAD - nameX, Theme.TEXT);
+        cursor += HudCard.ROW;
 
         for (Component line : under) {
-            Marquee.drawLeft(graphics, font, line.getString(), x + PADDING, cursor,
-                    PANEL_WIDTH - PADDING * 2,
-                    Theme.fade(card.ended() ? Theme.WARNING : Theme.TEXT_MUTED, opacity));
-            cursor += 11;
+            Marquee.drawLeft(graphics, font, line.getString(), x + HudCard.PAD,
+                    HudCard.textY(cursor), HudCard.inner(),
+                    card.ended() ? Theme.WARNING : Theme.TEXT_MUTED);
+            cursor += HudCard.ROW;
         }
 
-        drawWatermark(graphics, x, cursor, opacity);
+        Clip.off(graphics);
+        drawFooter(graphics, font, x, cursor, card.mode());
+        HudCard.end(graphics);
+        drawMark(graphics, y, cursor, shrink);
     }
 
-    private static int measureHeight() {
-        int height = PADDING * 2;
-        height += ITEM_DRAWN + 6 + 7;
-        height += CLOCK_H + 3;
-        height += carryOnHeight(Minecraft.getInstance().font);
-        height += 18;
-
-        if (!ItemRoll.isConcealing()) {
-            int rows = paceRows().size();
-            if (rows > 0) height += 21 + rows * PACE_ROW_H;
-        }
-
-        int racers = Session.racers().size();
-        if (racers >= 2) height += 6 + racers * STANDING_ROW_H;
-
-        if (leadingCentis() > 0) height += 11;
-
-        height += 5 + Wordmark.height();
-
-        return height;
+    private static int measureHeight(List<PaceRow> pace, List<Racer> racers, int lead) {
+        return HudCard.PAD + HudCard.ICON
+                + HudCard.GAP + HudCard.ROW
+                + carryOnHeight()
+                + paceHeight(pace)
+                + rivalGapHeight(lead)
+                + footerHeight();
     }
 }

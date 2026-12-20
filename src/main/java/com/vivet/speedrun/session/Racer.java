@@ -34,6 +34,8 @@ public class Racer {
 
     public final List<String> milestones = new ArrayList<>();
 
+    public final List<Integer> milestoneCentis = new ArrayList<>();
+
     private static final int MAX_MILESTONES = 6;
 
     public Racer(String name) {
@@ -42,8 +44,10 @@ public class Racer {
 
     public void addMilestone(String text) {
         this.milestones.add(text);
+        this.milestoneCentis.add(this.liveAt != 0L || this.liveCentis > 0 ? projectedCentis() : -1);
         while (this.milestones.size() > MAX_MILESTONES) {
             this.milestones.remove(0);
+            this.milestoneCentis.remove(0);
         }
     }
 

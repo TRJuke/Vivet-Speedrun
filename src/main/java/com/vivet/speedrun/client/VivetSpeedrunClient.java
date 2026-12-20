@@ -82,6 +82,11 @@ public class VivetSpeedrunClient implements ClientModInitializer {
             InputConstants.UNKNOWN.getValue(),
             KeyMapping.Category.MISC);
 
+    public static final KeyMapping SHRINK_HUD = new KeyMapping(
+            "key.vivet_speedrun.shrink_hud",
+            InputConstants.KEY_H,
+            KeyMapping.Category.MISC);
+
     public static final KeyMapping REPLAY_CONTROLS = new KeyMapping(
             "key.vivet_speedrun.replay_controls",
             InputConstants.KEY_LALT,
@@ -135,7 +140,7 @@ public class VivetSpeedrunClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(VivetSpeedrun.MOD_ID, "run_hud"),
-                (graphics, deltaTracker) -> {
+                graphics -> {
                     com.vivet.speedrun.client.ui.UiScale.push(graphics);
                     try {
                         RunHud.render(graphics);
@@ -146,7 +151,7 @@ public class VivetSpeedrunClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(VivetSpeedrun.MOD_ID, "item_roll"),
-                (graphics, deltaTracker) -> {
+                graphics -> {
                     com.vivet.speedrun.client.ui.UiScale.push(graphics);
                     try {
                         ItemRoll.render(graphics);
@@ -157,11 +162,11 @@ public class VivetSpeedrunClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(VivetSpeedrun.MOD_ID, "replay_hud"),
-                (graphics, deltaTracker) -> ReplayHud.render(graphics));
+                graphics -> ReplayHud.render(graphics));
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(VivetSpeedrun.MOD_ID, "notices"),
-                (graphics, deltaTracker) -> {
+                graphics -> {
                     com.vivet.speedrun.client.ui.UiScale.push(graphics);
                     try {
                         com.vivet.speedrun.client.hud.Notices.render(graphics,
@@ -205,6 +210,7 @@ public class VivetSpeedrunClient implements ClientModInitializer {
         KeyMappingHelper.registerKeyMapping(REROLL);
         KeyMappingHelper.registerKeyMapping(GIVE_UP);
         KeyMappingHelper.registerKeyMapping(REPLAY_CONTROLS);
+        KeyMappingHelper.registerKeyMapping(SHRINK_HUD);
 
         com.vivet.speedrun.replay.ReplayStore.sweepOld();
 
@@ -376,7 +382,7 @@ public class VivetSpeedrunClient implements ClientModInitializer {
 
         EasterEgg.caught();
         ScreenEvents.afterExtract(screen).register(
-                (drawn, graphics, mouseX, mouseY, partialTick) -> EasterEgg.render(graphics));
+                (drawn, graphics) -> EasterEgg.render(graphics));
     }
 
     private void bindSession() {
@@ -1338,6 +1344,12 @@ public class VivetSpeedrunClient implements ClientModInitializer {
                 ResultsPrompt.unpark();
             } else {
                 minecraft.gui.setScreen(new SpeedrunScreen());
+            }
+        }
+        while (SHRINK_HUD.consumeClick()) {
+            if (ClientState.isRunning() || Spectating.isActive()
+                    || com.vivet.speedrun.client.replay.ReplayPlayback.isActive()) {
+                com.vivet.speedrun.client.hud.HudCard.toggle();
             }
         }
         while (REROLL.consumeClick()) {

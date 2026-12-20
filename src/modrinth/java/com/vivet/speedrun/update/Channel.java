@@ -36,7 +36,7 @@ public final class Channel {
     }
 
     static void checkAtLaunch() {
-        String minecraft = net.minecraft.SharedConstants.getCurrentVersion().name();
+        String minecraft = com.vivet.speedrun.GameVersion.name();
         String url = "https://api.modrinth.com/v2/project/" + MODRINTH_PROJECT + "/version"
                 + "?loaders=" + encode("[\"fabric\"]") + "&game_versions=" + encode("[\"" + minecraft + "\"]");
 

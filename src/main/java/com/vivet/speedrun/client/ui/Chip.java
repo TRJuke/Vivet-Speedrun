@@ -29,10 +29,10 @@ public class Chip extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        float partialTick = graphics.partialTicks();
         boolean lit = this.on.getAsBoolean();
-        float target = isHoveredOrFocused() ? 1.0F : 0.0F;
+        float target = isHighlighted() ? 1.0F : 0.0F;
         this.hoverAmount += (target - this.hoverAmount) * Math.min(1.0F, partialTick * 0.6F);
 
         var font = Minecraft.getInstance().font;

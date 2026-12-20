@@ -252,7 +252,7 @@ public final class ItemRoll {
         if (slot >= TRAVEL) return;
 
         minecraft.getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(),
+                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT,
                         0.9F + 0.9F * spin, 0.35F));
     }
 
@@ -260,7 +260,7 @@ public final class ItemRoll {
         landedAt = System.currentTimeMillis();
 
         minecraft.getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.2F, 0.7F));
+                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, 1.2F, 0.7F));
         com.vivet.speedrun.client.Cues.itemDrop();
     }
 

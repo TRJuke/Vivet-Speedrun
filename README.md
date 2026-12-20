@@ -112,7 +112,7 @@ I won't be in beta for long, so give the mod a try if you want it!
 
 ## Dependencies, Privacy, Discord
 
-This mod requires: **Fabric API**, **Minecraft version 26.3**, and **a legitimate Minecraft account**.
+This mod requires: **Fabric API**, **Minecraft version 26.4.x**, and **a legitimate Minecraft account**.
 
 Other mods are fine. Any mod that gives an unfair advantage is not allowed.
 

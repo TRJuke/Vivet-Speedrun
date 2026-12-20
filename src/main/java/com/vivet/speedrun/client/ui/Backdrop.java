@@ -4,7 +4,7 @@ import com.vivet.speedrun.VivetSpeedrun;
 import com.vivet.speedrun.media.MediaImages;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class Backdrop {
@@ -41,7 +41,7 @@ public final class Backdrop {
                                 int width, int height) {
         if (MediaImages.cover(graphics, media, x, y, width, height, TINT)) return;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, PLATE, x, y, 0.0F, 0.0F,
+        graphics.blit(GuiPipeline.TEXTURED, PLATE, x, y, 0.0F, 0.0F,
                 width, height, PLATE_W, PLATE_H, PLATE_W, PLATE_H, TINT);
     }
 

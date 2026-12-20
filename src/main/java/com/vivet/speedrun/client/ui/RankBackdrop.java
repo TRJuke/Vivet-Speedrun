@@ -4,7 +4,7 @@ import com.vivet.speedrun.media.Media;
 import com.vivet.speedrun.media.MediaImages;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.ThreadLocalRandom;
@@ -84,7 +84,7 @@ public final class RankBackdrop {
 
         for (int row = 0; row < down; row++) {
             for (int column = 0; column < across; column++) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, background.tile(),
+                graphics.blit(GuiPipeline.TEXTURED, background.tile(),
                         column * SRC, row * SRC, 0.0F, 0.0F, SRC, SRC, SRC, SRC, TINT);
             }
         }

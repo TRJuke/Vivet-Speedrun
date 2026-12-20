@@ -280,9 +280,9 @@ public final class ItemTiers {
 
     private static boolean passesGate(Target target, Difficulty tier, DimensionPool dimension) {
         if (dimension == DimensionPool.NETHER) return true;
-        if (tier.ordinal() > SeedDifficulty.GATED_UP_TO.ordinal()) return true;
-
         String key = ratingKey(target);
+        if (!SeedDifficulty.gateBinds(key, tier)) return true;
+
         return SeedDifficulty.allows(key, families.getOrDefault(key, key));
     }
 

@@ -3,10 +3,10 @@ package com.vivet.speedrun.media;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.vivet.speedrun.VivetSpeedrun;
 
+import com.vivet.speedrun.client.ui.ImageTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -94,7 +94,7 @@ public final class MediaClips {
             drawWidth = Math.round(height * aspect);
         }
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, clip.texture(),
+        graphics.blit(GuiPipeline.TEXTURED, clip.texture(),
                 x + (width - drawWidth) / 2, y + (height - drawHeight) / 2,
                 column * clip.frameWidth(), row * clip.frameHeight(),
                 drawWidth, drawHeight,
@@ -141,13 +141,13 @@ public final class MediaClips {
                 Identifier texture = Identifier.fromNamespaceAndPath(
                         VivetSpeedrun.MOD_ID, "clip/" + waiting.id().replace('.', '/'));
 
-                minecraft.getTextureManager().register(texture,
-                        new DynamicTexture(() -> "vivet clip " + waiting.id(), waiting.atlas()));
+                ImageTextures.register(texture, "vivet clip " + waiting.id(), waiting.atlas());
 
                 uploaded.put(waiting.id(), new Clip(texture,
                         waiting.frameWidth(), waiting.frameHeight(), waiting.columns(),
                         waiting.atlas().getWidth(), waiting.atlas().getHeight(),
                         waiting.starts(), waiting.totalMs()));
+                waiting.atlas().close();
             } catch (Exception e) {
                 VivetSpeedrun.LOGGER.warn("Could not load clip {}",
                         waiting.id(), e);

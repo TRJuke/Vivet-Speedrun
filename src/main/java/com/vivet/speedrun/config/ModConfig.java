@@ -106,6 +106,8 @@ public class ModConfig {
 
     public boolean questsCollapsed = false;
 
+    public boolean hudCompact = false;
+
     public boolean bountiesSeen = false;
 
     public int bountiesPick = -1;

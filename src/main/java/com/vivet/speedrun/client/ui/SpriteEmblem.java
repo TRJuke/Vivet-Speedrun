@@ -1,7 +1,7 @@
 package com.vivet.speedrun.client.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 final class SpriteEmblem {
@@ -97,7 +97,7 @@ final class SpriteEmblem {
             Identifier id = BadgeTexture.present(key + "_" + dw + "x" + dh,
                     DEST, dw, dh, frame);
             if (id != null) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, id,
+                graphics.blit(GuiPipeline.TEXTURED, id,
                         cx + left, cy + top, 0F, 0F, dw, dh, dw, dh, tint);
                 return;
             }

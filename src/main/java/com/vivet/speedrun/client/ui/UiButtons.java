@@ -3,7 +3,7 @@ package com.vivet.speedrun.client.ui;
 import com.vivet.speedrun.VivetSpeedrun;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class UiButtons {
@@ -97,7 +97,7 @@ public final class UiButtons {
     public static void draw(GuiGraphicsExtractor graphics, Kind kind, int x, int y, Tone tone) {
         if (kind == Kind.WATCH) {
             draw(graphics, Kind.BLANK, x, y, tone);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, EYE, x + EYE_INSET, y + EYE_INSET, 0, 0,
+            graphics.blit(GuiPipeline.TEXTURED, EYE, x + EYE_INSET, y + EYE_INSET, 0, 0,
                     EYE_SIDE, EYE_SIDE, EYE_SIDE, EYE_SIDE, EYE_SIDE, EYE_SIDE,
                     tone == DIM ? 0xFF6E6E6E : 0xFFFFFFFF);
             return;
@@ -116,7 +116,7 @@ public final class UiButtons {
 
     private static void layer(GuiGraphicsExtractor graphics, int x, int y, int u, int v,
                               int colour) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, SHEET, x, y, u, v, SIDE, SIDE, SIDE, SIDE,
+        graphics.blit(GuiPipeline.TEXTURED, SHEET, x, y, u, v, SIDE, SIDE, SIDE, SIDE,
                 SHEET_W, SHEET_H, colour);
     }
 

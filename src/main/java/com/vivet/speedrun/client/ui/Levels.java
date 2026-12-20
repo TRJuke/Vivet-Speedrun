@@ -48,8 +48,8 @@ public final class Levels {
         }
 
         return 0xFF000000
-                | (Mth.clamp((int) (r * 255.0F), 0, 255) << 16)
-                | (Mth.clamp((int) (g * 255.0F), 0, 255) << 8)
-                | Mth.clamp((int) (b * 255.0F), 0, 255);
+                | (Math.clamp((int) (r * 255.0F), 0, 255) << 16)
+                | (Math.clamp((int) (g * 255.0F), 0, 255) << 8)
+                | Math.clamp((int) (b * 255.0F), 0, 255);
     }
 }

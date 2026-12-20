@@ -1,5 +1,5 @@
 plugins {
-    id("fabric-loom") version "1.17.21"
+    id("fabric-loom") version "1.19.7"
 }
 
 fun prop(name: String): String = project.property(name) as String
@@ -35,17 +35,19 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+
+    maxHeapSize = "2g"
 }
 
 tasks.processResources {
     inputs.property("version", version)
-    inputs.property("minecraft_version", prop("minecraft_version"))
+    inputs.property("minecraft_range", prop("minecraft_range"))
     inputs.property("loader_version", prop("loader_version"))
 
     filesMatching("fabric.mod.json") {
         expand(
             "version" to version,
-            "minecraft_version" to prop("minecraft_version"),
+            "minecraft_range" to prop("minecraft_range"),
             "loader_version" to prop("loader_version"),
         )
     }

@@ -4,7 +4,7 @@ import com.vivet.speedrun.VivetSpeedrun;
 import com.vivet.speedrun.media.MediaClips;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class EndgameClip {
@@ -58,7 +58,7 @@ public final class EndgameClip {
 
         int index = (int) ((since / FRAME_MS) % FRAMES);
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, SHEET, x + FRAME_PAD, y + FRAME_PAD,
+        graphics.blit(GuiPipeline.TEXTURED, SHEET, x + FRAME_PAD, y + FRAME_PAD,
                 index * FRAME + CONTENT_X, CONTENT_Y, drawW, drawH, CONTENT_W, CONTENT_H,
                 SHEET_W, FRAME, 0xFFFFFFFF);
     }

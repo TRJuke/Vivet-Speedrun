@@ -62,9 +62,7 @@ public class CollectionScreen extends VivetScreen {
 
     private static final int MISSING_SHADE = 0xDA101218;
 
-    private static final int CARD_TOP = 60;
-    private static final int CARD_LINE = 13;
-    private static final int CARD_BOTTOM = 28;
+    private static final int SORT_ROW_H = 20;
 
     private final Screen parent;
 
@@ -78,9 +76,6 @@ public class CollectionScreen extends VivetScreen {
 
     private static final int SEARCH_FRAME_H = 22;
 
-    private int cardLeft;
-    private int cardBottom;
-    private int cardWidth;
     private String search = "";
 
     private boolean hideFound;
@@ -94,8 +89,6 @@ public class CollectionScreen extends VivetScreen {
     private boolean draggingBar;
 
     private boolean overBack;
-
-    private String opened;
 
     private int left;
     private int top;
@@ -311,7 +304,7 @@ public class CollectionScreen extends VivetScreen {
         sealUnderList();
         int right = this.left + this.panelWidth - PADDING;
         int listY = sortY() + 18 + 2;
-        int rowH = 16;
+        int rowH = SORT_ROW_H;
 
         for (Sort option : Sort.values()) {
             addRenderableWidget(new PickerRow(right - this.sortWidth,
@@ -491,11 +484,14 @@ public class CollectionScreen extends VivetScreen {
         drawGrid(graphics, mouseX, mouseY);
 
         UiButtons.button(graphics, UiButtons.Kind.BACK, backX(), this.top,
-                this.overBack && this.opened == null, true, false);
+                this.overBack, true, false);
+
+        if (this.sortOpen) {
+            Dropdown.drawListFrame(graphics, this.left + this.panelWidth - PADDING - this.sortWidth,
+                    sortY() + 18 + 2, this.sortWidth, Sort.values().length * SORT_ROW_H);
+        }
 
         drawWidgets(graphics, mouseX, mouseY, partialTick);
-
-        if (this.opened != null) drawCard(graphics, mouseX, mouseY);
     }
 
     private void drawHeader(GuiGraphicsExtractor graphics) {
@@ -742,134 +738,42 @@ public class CollectionScreen extends VivetScreen {
                 Math.round(maxScroll() * (float) want / travel)));
     }
 
-    private ItemTiers.Entry card() {
-        if (this.opened == null) return null;
-
-        for (ItemTiers.Entry entry : ItemTiers.collection()) {
-            if (entry.key().equals(this.opened)) return entry;
+    private void openItem(String key) {
+        ItemTiers.Entry entry = null;
+        for (ItemTiers.Entry each : ItemTiers.collection()) {
+            if (each.key().equals(key)) {
+                entry = each;
+                break;
+            }
         }
-        return null;
-    }
-
-    private void drawCard(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        ItemTiers.Entry entry = card();
-        if (entry == null) {
-            this.opened = null;
-            return;
-        }
-
-        Theme.fill(graphics, this.left, this.top, this.left + this.panelWidth,
-                      this.top + this.panelHeight, 0xB4080A0F);
+        if (entry == null) return;
 
         boolean has = finishes(entry) > 0;
-        int accent = entry.difficulty().color();
-
         RankedApi.Found record = record(entry);
         int wins = number(record == null ? null : record.wins);
         int losses = number(record == null ? null : record.losses);
         int draws = number(record == null ? null : record.draws);
 
-        boolean showPlace = has && record != null && record.place != null;
-        boolean showRecord = has && wins + losses + draws > 0;
-
-        int lines = 1 + (has ? 1 : 1) + (showPlace ? 1 : 0) + (showRecord ? 1 : 0);
-
-        int width = Math.min(260, this.panelWidth - 40);
-        int height = CARD_TOP + lines * CARD_LINE + CARD_BOTTOM;
-        int x = this.left + (this.panelWidth - width) / 2;
-        int y = this.top + (this.panelHeight - height) / 2;
-
-        Theme.panel(graphics, x, y, width, height, Theme.PANEL_RAISED);
-
-        int inner = x + 12;
-        int line = y + 12;
-
-        ItemStack stack = stackFor(entry);
-        if (!stack.isEmpty()) {
-            Matrix3x2fStack pose = graphics.pose();
-            pose.pushMatrix();
-            pose.translate(inner, line);
-            pose.scale(2.0F, 2.0F);
-            graphics.item(stack, 0, 0);
-            pose.popMatrix();
-        }
-
-        int textX = inner + 38;
-        graphics.text(this.font, entry.target().displayName().copy()
-                        .withStyle(ChatFormatting.BOLD), textX, line + 2, Theme.TEXT);
-        graphics.text(this.font, Component.literal(entry.difficulty().displayName()),
-                textX, line + 14, accent);
-
-        line += 40;
-        Theme.divider(graphics, inner, line, width - 24);
-        line += 8;
-
-        graphics.text(this.font, Component.translatable("vivet.collection.attempts",
-                        finishes(entry), attempts(entry)),
-                inner, line, has ? Theme.TEXT : Theme.TEXT_MUTED);
-        line += CARD_LINE;
-
+        java.util.List<CollectionItemScreen.Line> lines = new java.util.ArrayList<>();
+        lines.add(new CollectionItemScreen.Line(Component.translatable("vivet.collection.attempts",
+                finishes(entry), attempts(entry)), has ? Theme.TEXT : Theme.TEXT_MUTED));
         if (has) {
             Integer best = record == null ? null : record.best;
-            graphics.text(this.font, best == null
-                            ? Component.translatable("vivet.collection.no_time")
-                            : Component.translatable("vivet.collection.best",
-                                    Time.formatPrecise(best)),
-                    inner, line, Theme.TEXT);
-            line += CARD_LINE;
-
-            if (showPlace) {
-                graphics.text(this.font,
-                        Component.translatable("vivet.collection.place", record.place),
-                        inner, line, 0xFFE8C34A);
-                line += CARD_LINE;
+            lines.add(new CollectionItemScreen.Line(best == null
+                    ? Component.translatable("vivet.collection.no_time")
+                    : Component.translatable("vivet.collection.best", Time.formatPrecise(best)),
+                    Theme.TEXT));
+            if (record != null && record.place != null) {
+                lines.add(new CollectionItemScreen.Line(
+                        Component.translatable("vivet.collection.place", record.place), 0xFFE8C34A));
             }
-
-            if (showRecord) {
-                graphics.text(this.font, Component.translatable("vivet.collection.record",
-                                wins, losses, draws),
-                        inner, line, Theme.TEXT_MUTED);
+            if (wins + losses + draws > 0) {
+                lines.add(new CollectionItemScreen.Line(Component.translatable(
+                        "vivet.collection.record", wins, losses, draws), Theme.TEXT_MUTED));
             }
         }
 
-        this.cardLeft = x;
-        this.cardBottom = y + height;
-        this.cardWidth = width;
-
-        if (mine()) {
-            Component practice = Component.translatable("vivet.collection.practice");
-            graphics.text(this.font, practice, practiceX(), practiceY(),
-                    overPractice(mouseX, mouseY) ? Theme.ACCENT : Theme.TEXT_MUTED);
-        }
-
-        Component close = Component.translatable("vivet.collection.close");
-        graphics.text(this.font, close,
-                x + width - 12 - this.font.width(close), y + height - 20, Theme.TEXT_FAINT);
-    }
-
-    private int practiceX() {
-        return this.cardLeft + 12;
-    }
-
-    private int practiceY() {
-        return this.cardBottom - 20;
-    }
-
-    private boolean overPractice(int mouseX, int mouseY) {
-        if (this.opened == null || !mine()) return false;
-
-        int width = this.font.width(Component.translatable("vivet.collection.practice"));
-        return mouseX >= practiceX() - 4 && mouseX <= practiceX() + width + 4
-                && mouseY >= practiceY() - 5 && mouseY <= practiceY() + 13;
-    }
-
-    private void startPractice() {
-        ItemTiers.Entry entry = card();
-        if (entry == null || !mine()) return;
-
-        Cues.confirm();
-        Practice.choose(entry.target().id());
-        this.minecraft.gui.setScreen(new PracticeScreen(this));
+        this.minecraft.gui.setScreen(new CollectionItemScreen(this, entry, lines, mine()));
     }
 
     private static int number(Integer value) {
@@ -882,20 +786,6 @@ public class CollectionScreen extends VivetScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (this.opened != null) {
-            int cardX = scaled(event.x());
-            int cardY = scaled(event.y());
-
-            if (overPractice(cardX, cardY)) {
-                startPractice();
-                return true;
-            }
-
-            this.opened = null;
-            Cues.confirm();
-            return true;
-        }
-
         int x = scaled(event.x());
         int y = scaled(event.y());
 
@@ -914,8 +804,8 @@ public class CollectionScreen extends VivetScreen {
         if (!this.sortOpen) {
             String hit = cellAt(x, y);
             if (hit != null) {
-                this.opened = hit;
                 Cues.confirm();
+                openItem(hit);
                 return true;
             }
         }
@@ -964,7 +854,7 @@ public class CollectionScreen extends VivetScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-        if (this.opened == null && !this.sortOpen && maxScroll() > 0) {
+        if (!this.sortOpen && maxScroll() > 0) {
             this.scroll = Math.max(0, Math.min(maxScroll(),
                     this.scroll - (int) Math.signum(deltaY) * (CELL + GAP)));
             return true;
@@ -975,10 +865,6 @@ public class CollectionScreen extends VivetScreen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
-            if (this.opened != null) {
-                this.opened = null;
-                return true;
-            }
             if (this.sortOpen) {
                 toggleSort();
                 return true;

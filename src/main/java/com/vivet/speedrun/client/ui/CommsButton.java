@@ -102,9 +102,9 @@ public class CommsButton extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
-        float target = isHoveredOrFocused() ? 1.0F : 0.0F;
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        float partialTick = graphics.partialTicks();
+        float target = isHighlighted() ? 1.0F : 0.0F;
         this.hoverAmount += (target - this.hoverAmount) * Math.min(1.0F, partialTick * 0.5F);
 
         Font font = Minecraft.getInstance().font;
@@ -121,7 +121,7 @@ public class CommsButton extends AbstractWidget {
         boolean worded = !this.caption.getString().isEmpty();
         if (this.art != null) {
             int top = worded ? y + 3 : y + (height - this.artSize) / 2;
-            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, this.art,
+            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, this.art,
                     x + (width - this.artSize) / 2, top, 0.0F, 0.0F,
                     this.artSize, this.artSize, this.artSize, this.artSize, 0xFFFFFFFF);
             if (worded) {

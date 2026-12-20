@@ -38,7 +38,7 @@ public class VictoryScreen extends VivetScreen {
     private static final int PADDING = 18;
     private static final int GUTTER = 16;
 
-    private static final int HEADER_H = 62;
+    private static final int HEADER_H = 16 * 3 + PADDING + 10;
     private static final int ICON_SCALE = 3;
     private static final int ROW_H = 12;
     private static final int SECTION_GAP = 12;
@@ -325,7 +325,9 @@ public class VictoryScreen extends VivetScreen {
                 : board.you == null ? null : board.you.place;
 
         if (gap == 0 && place != null) {
-            rows.add(Row.of("Your Place", "#" + place + " of " + Math.max(1, board.capacity), Theme.SUCCESS));
+            String by = tookIt ? "by " + margin(boardBest - this.summary.centis) : "";
+            rows.add(new Row("Your Place", "#" + place + " of " + Math.max(1, board.capacity), Theme.SUCCESS,
+                    by, Theme.SUCCESS));
         } else if (gap == 0) {
             rows.add(Row.of("Top 100", "Any finish", Theme.SUCCESS));
         } else if (gap > 0) {
@@ -334,6 +336,11 @@ public class VictoryScreen extends VivetScreen {
                     "under " + Time.formatPrecise(Standings.cutoffCentis(board)),
                     Theme.TEXT_FAINT));
         }
+    }
+
+    static String margin(int centis) {
+        if (centis < 6_000) return "%d.%02d".formatted(centis / 100, centis % 100);
+        return Time.formatPrecise(centis);
     }
 
     private void buildMatchSection() {
@@ -861,11 +868,11 @@ public class VictoryScreen extends VivetScreen {
         }
 
         graphics.text(font, this.title.copy().withStyle(ChatFormatting.BOLD),
-                x + iconSpace, y + 4, this.accent);
+                x + iconSpace, y + 6, this.accent);
 
-        Marquee.drawSpotify(graphics, font, this.stackName, x + iconSpace, y + 18,
+        Marquee.drawSpotify(graphics, font, this.stackName, x + iconSpace, y + 20,
                 this.left + width - PADDING - headlineWidth() - 10 - (x + iconSpace), Theme.TEXT);
-        graphics.text(font, Component.literal(subtitle()), x + iconSpace, y + 32, Theme.TEXT_FAINT);
+        graphics.text(font, Component.literal(subtitle()), x + iconSpace, y + 34, Theme.TEXT_FAINT);
 
         drawHeadlineTime(graphics, this.left + width - PADDING, y);
 
@@ -887,7 +894,8 @@ public class VictoryScreen extends VivetScreen {
 
         var pose = graphics.pose();
         pose.pushMatrix();
-        pose.translate(right - clockWidth, y + 2);
+
+        pose.translate(right - clockWidth, y + 10);
         pose.scale(scale, scale);
         graphics.text(this.font, Component.literal(clock), 0, 0, this.accent);
         pose.popMatrix();
@@ -897,7 +905,7 @@ public class VictoryScreen extends VivetScreen {
                 : com.vivet.speedrun.session.Racer.shown(this.summary.detail);
 
         graphics.text(this.font, Component.literal(caption),
-                right - this.font.width(caption), y + 22, Theme.TEXT_FAINT);
+                right - this.font.width(caption), y + 30, Theme.TEXT_FAINT);
     }
 
     private String subtitle() {

@@ -137,8 +137,9 @@ class SpectateEyesTest {
     @Test
     void theFirstPersonMixinsApply() throws Exception {
         assertHandler(net.minecraft.client.renderer.extract.LevelExtractor.class, "racersHand");
-        assertHandler(net.minecraft.client.gui.screens.inventory.InventoryScreen.class, "noNameTag");
-        assertHandler(net.minecraft.client.gui.screens.Screen.class, "racerX");
+        assertHandler(net.minecraft.client.gui.screens.social.EntityPortraitWidget.class, "noNameTag");
+        assertHandler(net.minecraft.client.gui.screens.inventory.InventoryScreen.class, "watchedPlayer");
+        assertHandler(net.minecraft.client.gui.screens.Screen.class, "racerPointer");
     }
 
     private static void assertHandler(Class<?> target, String name) throws Exception {

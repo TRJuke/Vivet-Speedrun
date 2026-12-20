@@ -1,8 +1,7 @@
 package com.vivet.speedrun.client.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
@@ -14,11 +13,11 @@ final class BadgeTexture {
 
     private static final class Held {
         private final NativeImage image;
-        private final DynamicTexture texture;
+        private final TextureResources texture;
         private final Identifier id;
         private long stamp = Long.MIN_VALUE;
 
-        private Held(NativeImage image, DynamicTexture texture, Identifier id) {
+        private Held(NativeImage image, TextureResources texture, Identifier id) {
             this.image = image;
             this.texture = texture;
             this.id = id;
@@ -36,11 +35,10 @@ final class BadgeTexture {
             Held held = HELD.get(key);
             if (held == null) {
                 NativeImage image = new NativeImage(w, h, true);
-                DynamicTexture texture = new DynamicTexture(() -> "vivet/badge/" + key, image);
                 Identifier id = Identifier.fromNamespaceAndPath(
                         "vivet_speedrun", "badge/" + key.toLowerCase(java.util.Locale.ROOT));
 
-                Minecraft.getInstance().getTextureManager().register(id, texture);
+                TextureResources texture = ImageTextures.register(id, "vivet/badge/" + key, image);
                 held = new Held(image, texture, id);
                 HELD.put(key, held);
             }
@@ -53,7 +51,7 @@ final class BadgeTexture {
                         held.image.setPixelABGR(x, y, abgr(argb[row + x]));
                     }
                 }
-                held.texture.upload();
+                ImageTextures.rewrite(held.texture, held.image);
             }
             return held.id;
         } catch (Throwable failure) {

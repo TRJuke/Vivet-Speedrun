@@ -20,7 +20,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -113,20 +113,21 @@ public class MatchLoadingScreen extends VivetScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                  float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         Screen menu = this.behind;
         if (menu != null && LoadingTakeover.coverNow() < LoadingTakeover.menuFadeMs()) {
             try {
-                menu.extractBackground(graphics, -1, -1, partialTick);
-                graphics.nextStratum();
-                menu.extractRenderState(graphics, -1, -1, partialTick);
+                graphics.extractWithoutMouse(() -> {
+                    menu.extractBackground(graphics);
+                    graphics.nextStratum();
+                    menu.extractRenderState(graphics);
+                });
             } catch (RuntimeException failed) {
                 this.behind = null;
             }
             return;
         }
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        super.extractBackground(graphics);
     }
 
     @Override
@@ -203,7 +204,7 @@ public class MatchLoadingScreen extends VivetScreen {
         if (this.groundSince == 0L) this.groundSince = System.currentTimeMillis();
 
         if (!MediaImages.stretch(graphics, worn, 0, 0, width, height, PLATE_TINT)) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, PLATE, 0, 0, 0.0F, 0.0F,
+            graphics.blit(GuiPipeline.TEXTURED, PLATE, 0, 0, 0.0F, 0.0F,
                     width, height, PLATE_W, PLATE_H, PLATE_W, PLATE_H, PLATE_TINT);
         }
 

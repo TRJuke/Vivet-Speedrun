@@ -14,8 +14,8 @@ import com.vivet.speedrun.game.Difficulty;
 import com.vivet.speedrun.game.ItemTiers;
 import com.vivet.speedrun.game.Practice;
 import com.vivet.speedrun.game.RunMode;
-import com.vivet.speedrun.game.RunRecord;
 import com.vivet.speedrun.game.Target;
+import com.vivet.speedrun.game.RunRecord;
 import com.vivet.speedrun.game.Time;
 import com.vivet.speedrun.session.Racer;
 import com.vivet.speedrun.session.Session;
@@ -26,8 +26,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
 
 public class SpeedrunScreen extends VivetScreen {
@@ -52,16 +50,18 @@ public class SpeedrunScreen extends VivetScreen {
     private static final int ACTION_GAP = 8;
     private static final int LEFT_CARD = 180;
     private static final int GUTTER = 12;
-    private static final int ROW_HEIGHT = 26;
 
     private static final int CARD_TAB_HEIGHT = 16;
+
+    private static final int COMPACT_RULE = 30;
+
+    private static final int HEADER_BUTTON_HEIGHT = 18;
     private static final int CARD_TAB_GAP = 20;
 
     private static boolean showingOpponent;
 
     private int left;
     private int top;
-    private int scrollOffset;
 
     private FlatButton startButton;
     private FlatButton rerollButton;
@@ -177,11 +177,14 @@ public class SpeedrunScreen extends VivetScreen {
 
     private void buildHeaderButtons() {
         Bar bar = new Bar(this.left + MARGIN, this.panelWidth - MARGIN * 2, 6);
-        int y = this.top + 12;
+
+        int y = this.plan.body() ? this.top + 12
+                : this.top + (COMPACT_RULE - HEADER_BUTTON_HEIGHT) / 2;
 
         if (this.plan.settings()) {
             int settingsWidth = this.font.width(label("vivet.button.settings")) + 18;
-            addRenderableWidget(new FlatButton(bar.right(settingsWidth), y, settingsWidth, 18,
+            addRenderableWidget(new FlatButton(bar.right(settingsWidth), y, settingsWidth,
+                    HEADER_BUTTON_HEIGHT,
                     Component.translatable("vivet.button.settings"),
                     () -> this.minecraft.gui.setScreen(new SettingsScreen(this)),
                     FlatButton.Style.GHOST));
@@ -189,7 +192,8 @@ public class SpeedrunScreen extends VivetScreen {
 
         if (this.plan.findMatch()) {
             int friendsWidth = this.font.width(label("vivet.button.friends")) + 18;
-            addRenderableWidget(new FlatButton(bar.right(friendsWidth), y, friendsWidth, 18,
+            addRenderableWidget(new FlatButton(bar.right(friendsWidth), y, friendsWidth,
+                    HEADER_BUTTON_HEIGHT,
                     Component.translatable("vivet.button.friends"),
                     () -> this.minecraft.gui.setScreen(new FindMatchScreen(this)),
                     FlatButton.Style.GHOST));
@@ -339,10 +343,8 @@ public class SpeedrunScreen extends VivetScreen {
         if (showingOpponent && hasOpponentCard()) {
             OpponentCard.draw(graphics, this.font, rightColumnX(), cardTop(), rightColumnWidth(),
                     cardHeight(), opponentName());
-        } else if (Session.isMultiplayer()) {
-            drawStandings(graphics);
         } else {
-            drawHistory(graphics, mouseX, mouseY);
+            drawStandings(graphics);
         }
 
         drawWidgets(graphics, mouseX, mouseY, partialTick);
@@ -351,8 +353,9 @@ public class SpeedrunScreen extends VivetScreen {
     private void drawHeader(GuiGraphicsExtractor graphics) {
         if (!this.plan.body()) {
             graphics.centeredText(this.font, Component.literal(RunMode.current().displayName()),
-                    this.left + this.panelWidth / 2, this.top + 14, Theme.TEXT);
-            Theme.divider(graphics, this.left + MARGIN, this.top + 30, this.panelWidth - MARGIN * 2);
+                    this.left + this.panelWidth / 2, Theme.textTop(this.top, COMPACT_RULE), Theme.TEXT);
+            Theme.divider(graphics, this.left + MARGIN, this.top + COMPACT_RULE,
+                    this.panelWidth - MARGIN * 2);
             return;
         }
 
@@ -614,102 +617,8 @@ public class SpeedrunScreen extends VivetScreen {
         Clip.off(graphics);
     }
 
-    private void drawHistory(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        int x = rightColumnX();
-        int y = cardTop();
-        int width = rightColumnWidth();
-        int height = cardHeight();
-
-        Theme.roundedRect(graphics, x, y, width, height, Theme.PANEL_SUNKEN);
-        Theme.roundedOutline(graphics, x, y, width, height, Theme.BORDER);
-
-        List<RunRecord> history = ClientState.history();
-        if (history.isEmpty()) {
-            graphics.centeredText(this.font, Component.translatable("vivet.screen.no_history"),
-                    x + width / 2, y + height / 2 - 4, Theme.TEXT_FAINT);
-            return;
-        }
-
-        Clip.on(graphics, x + 1, y + 1, x + width - 1, y + height - 1);
-
-        int cursor = y + 5 - this.scrollOffset;
-        for (RunRecord record : history) {
-            if (cursor + ROW_HEIGHT >= y && cursor <= y + height) {
-                drawHistoryRow(graphics, record, x + 5, cursor, width - 10, mouseX, mouseY);
-            }
-            cursor += ROW_HEIGHT;
-        }
-
-        Clip.off(graphics);
-    }
-
-    private void drawHistoryRow(GuiGraphicsExtractor graphics, RunRecord record, int x, int y,
-                                int width, int mouseX, int mouseY) {
-        boolean hovered = mouseX >= x && mouseX <= x + width
-                && mouseY >= y && mouseY <= y + ROW_HEIGHT - 2;
-        if (hovered) {
-            Theme.roundedRect(graphics, x, y, width, ROW_HEIGHT - 2,
-                    Theme.withAlpha(0xFFFFFFFF, 0x10));
-        }
-
-        int statusColor = switch (record.outcome) {
-            case WON -> Theme.SUCCESS;
-            case LOST -> Theme.DANGER;
-            case DRAW -> Theme.ACCENT;
-            case IN_PROGRESS -> Theme.WARNING;
-        };
-
-        Theme.roundedRect(graphics, x, y, width, ROW_HEIGHT - 2,
-                Theme.withAlpha(statusColor, 0x14));
-
-        Target entry = ItemTiers.byId(record.itemId);
-        ItemStack stack = entry == null ? ItemStack.EMPTY : entry.displayStack();
-        if (!stack.isEmpty()) {
-            graphics.item(stack, x + 8, y + 4);
-        }
-
-        String time = Time.format(record.seconds);
-        int timeWidth = this.font.width(time);
-
-        String name = entry == null ? record.itemId : entry.displayName().getString();
-        name = trim(name, width - 32 - timeWidth - 8);
-        graphics.text(this.font, Component.literal(name), x + 30, y + 4, Theme.TEXT);
-        graphics.text(this.font, Component.literal(record.difficulty.displayName()),
-                x + 30, y + 14, Theme.TEXT_FAINT);
-
-        graphics.text(this.font, Component.literal(time),
-                x + width - 8 - timeWidth, y + 4, statusColor);
-
-        String when = new SimpleDateFormat("d MMM").format(new Date(record.date));
-        graphics.text(this.font, Component.literal(when),
-                x + width - 8 - this.font.width(when), y + 14, Theme.TEXT_FAINT);
-
-        if (hovered && !stack.isEmpty()) {
-            float scale = uiScale();
-            graphics.setTooltipForNextFrame(this.font, stack,
-                    Math.round(mouseX * scale), Math.round(mouseY * scale));
-        }
-    }
-
-    private String trim(String text, int maxWidth) {
-        if (this.font.width(text) <= maxWidth) return text;
-
-        StringBuilder builder = new StringBuilder();
-        for (char c : text.toCharArray()) {
-            if (this.font.width(builder.toString() + c + "...") > maxWidth) break;
-            builder.append(c);
-        }
-        return builder + "...";
-    }
-
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (this.plan == null || !this.plan.body()) return true;
-        if (Session.isMultiplayer()) return true;
-
-        int contentHeight = ClientState.history().size() * ROW_HEIGHT + 10;
-        int maxScroll = Math.max(0, contentHeight - cardHeight());
-        this.scrollOffset = (int) Math.max(0, Math.min(maxScroll, this.scrollOffset - scrollY * 14));
         return true;
     }
 

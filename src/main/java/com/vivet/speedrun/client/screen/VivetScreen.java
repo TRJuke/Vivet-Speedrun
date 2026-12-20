@@ -1,5 +1,6 @@
 package com.vivet.speedrun.client.screen;
 
+import com.vivet.speedrun.client.ui.DrawnMouse;
 import com.vivet.speedrun.client.ui.UiScale;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -38,13 +39,17 @@ public abstract class VivetScreen extends Screen {
     }
 
     @Override
-    public final void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                         float partialTick) {
+    public final void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+
         this.scale = UiScale.screenFactor();
 
         UiScale.push(graphics, this.scale);
         try {
-            drawScaled(graphics, scaled(mouseX), scaled(mouseY), partialTick);
+            DrawnMouse.during(scaled(mouseX), scaled(mouseY),
+                    () -> drawScaled(graphics, scaled(mouseX), scaled(mouseY), partialTick));
 
             com.vivet.speedrun.client.hud.Notices.render(graphics, this.width);
         } finally {
@@ -59,7 +64,7 @@ public abstract class VivetScreen extends Screen {
 
     protected final void drawWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                      float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private int scaled(int value) {
